@@ -7,11 +7,13 @@ import {
   PiggyBank,
   Repeat,
   ShieldAlert,
+  SlidersHorizontal,
   TrendingUp,
 } from "lucide-react";
 import Header from "@/components/layout/Header";
 import AnomalyDetectionPanel from "@/components/intelligence/AnomalyDetectionPanel";
 import BehaviorPanel from "@/components/intelligence/BehaviorPanel";
+import BudgetSimulationPanel from "@/components/intelligence/BudgetSimulationPanel";
 import ExpenseForecastPanel from "@/components/intelligence/ExpenseForecastPanel";
 import HealthPanel from "@/components/intelligence/HealthPanel";
 import RecurringPanel from "@/components/intelligence/RecurringPanel";
@@ -38,7 +40,10 @@ function TabBadge({ count }: { count: number }) {
   return (
     <span
       className="ml-1 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none"
-      style={{ background: "hsl(var(--destructive))", color: "hsl(var(--destructive-foreground))" }}
+      style={{
+        background: "hsl(var(--destructive))",
+        color: "hsl(var(--destructive-foreground))",
+      }}
     >
       {count > 99 ? "99+" : count}
     </span>
@@ -47,7 +52,9 @@ function TabBadge({ count }: { count: number }) {
 
 export default function Intelligence() {
   const navigate = useNavigate();
-  const selectedActivityId = useActivityFilterStore((state) => state.selectedActivityId);
+  const selectedActivityId = useActivityFilterStore(
+    (state) => state.selectedActivityId,
+  );
   const currentUserId = getCurrentUserId();
 
   const settingsKey = ["pilgo-intelligence", "settings", currentUserId];
@@ -60,48 +67,84 @@ export default function Intelligence() {
   const moduleEnabled = Boolean(settings?.enabled);
 
   const anomalySummaryQuery = useQuery({
-    queryKey: ["pilgo-intelligence", "summary", currentUserId, selectedActivityId ?? "all"],
-    queryFn: () => getIntelligenceAnomalySummary(selectedActivityId ?? undefined),
+    queryKey: [
+      "pilgo-intelligence",
+      "summary",
+      currentUserId,
+      selectedActivityId ?? "all",
+    ],
+    queryFn: () =>
+      getIntelligenceAnomalySummary(selectedActivityId ?? undefined),
     enabled: Boolean(currentUserId) && moduleEnabled,
     staleTime: 15_000,
     refetchInterval: SUMMARY_REFETCH_INTERVAL_MS,
   });
 
   const forecastSummaryQuery = useQuery({
-    queryKey: ["pilgo-intelligence", "forecast-summary", currentUserId, selectedActivityId ?? "all"],
-    queryFn: () => getIntelligenceForecastSummary(selectedActivityId ?? undefined),
+    queryKey: [
+      "pilgo-intelligence",
+      "forecast-summary",
+      currentUserId,
+      selectedActivityId ?? "all",
+    ],
+    queryFn: () =>
+      getIntelligenceForecastSummary(selectedActivityId ?? undefined),
     enabled: Boolean(currentUserId) && moduleEnabled,
     staleTime: 15_000,
     refetchInterval: SUMMARY_REFETCH_INTERVAL_MS,
   });
 
   const behaviorSummaryQuery = useQuery({
-    queryKey: ["pilgo-intelligence", "behavior-summary", currentUserId, selectedActivityId ?? "all"],
-    queryFn: () => getIntelligenceBehaviorSummary(selectedActivityId ?? undefined),
+    queryKey: [
+      "pilgo-intelligence",
+      "behavior-summary",
+      currentUserId,
+      selectedActivityId ?? "all",
+    ],
+    queryFn: () =>
+      getIntelligenceBehaviorSummary(selectedActivityId ?? undefined),
     enabled: Boolean(currentUserId) && moduleEnabled,
     staleTime: 15_000,
     refetchInterval: SUMMARY_REFETCH_INTERVAL_MS,
   });
 
   const healthSummaryQuery = useQuery({
-    queryKey: ["pilgo-intelligence", "health-summary", currentUserId, selectedActivityId ?? "all"],
-    queryFn: () => getIntelligenceHealthSummary(selectedActivityId ?? undefined),
+    queryKey: [
+      "pilgo-intelligence",
+      "health-summary",
+      currentUserId,
+      selectedActivityId ?? "all",
+    ],
+    queryFn: () =>
+      getIntelligenceHealthSummary(selectedActivityId ?? undefined),
     enabled: Boolean(currentUserId) && moduleEnabled,
     staleTime: 15_000,
     refetchInterval: SUMMARY_REFETCH_INTERVAL_MS,
   });
 
   const recurringSummaryQuery = useQuery({
-    queryKey: ["pilgo-intelligence", "recurring-summary", currentUserId, selectedActivityId ?? "all"],
-    queryFn: () => getIntelligenceRecurringSummary(selectedActivityId ?? undefined),
+    queryKey: [
+      "pilgo-intelligence",
+      "recurring-summary",
+      currentUserId,
+      selectedActivityId ?? "all",
+    ],
+    queryFn: () =>
+      getIntelligenceRecurringSummary(selectedActivityId ?? undefined),
     enabled: Boolean(currentUserId) && moduleEnabled,
     staleTime: 15_000,
     refetchInterval: SUMMARY_REFETCH_INTERVAL_MS,
   });
 
   const savingSummaryQuery = useQuery({
-    queryKey: ["pilgo-intelligence", "saving-summary", currentUserId, selectedActivityId ?? "all"],
-    queryFn: () => getIntelligenceSavingSummary(selectedActivityId ?? undefined),
+    queryKey: [
+      "pilgo-intelligence",
+      "saving-summary",
+      currentUserId,
+      selectedActivityId ?? "all",
+    ],
+    queryFn: () =>
+      getIntelligenceSavingSummary(selectedActivityId ?? undefined),
     enabled: Boolean(currentUserId) && moduleEnabled,
     staleTime: 15_000,
     refetchInterval: SUMMARY_REFETCH_INTERVAL_MS,
@@ -118,28 +161,44 @@ export default function Intelligence() {
     <div className="animate-fade-in">
       <Header
         title="Pilgo Intelligence"
-        subtitle="Analyses et prévisions de vos dépenses"
+        subtitle="Analyses, prévisions et simulation de vos finances"
       />
 
       <div className="p-6 space-y-5">
         {settingsLoading ? (
-          <div className="stat-card flex items-center gap-3 text-sm" style={{ color: "hsl(var(--muted-foreground))" }}>
+          <div
+            className="stat-card flex items-center gap-3 text-sm"
+            style={{ color: "hsl(var(--muted-foreground))" }}
+          >
             <LoaderCircle size={16} className="animate-spin" />
             Chargement de Pilgo Intelligence…
           </div>
         ) : !settings?.enabled ? (
           <div
             className="rounded-2xl border p-6"
-            style={{ borderColor: "hsl(var(--border))", background: "hsl(var(--card))" }}
+            style={{
+              borderColor: "hsl(var(--border))",
+              background: "hsl(var(--card))",
+            }}
           >
             <div className="flex items-start gap-3">
-              <BrainCircuit size={21} style={{ color: "hsl(var(--primary))" }} />
+              <BrainCircuit
+                size={21}
+                style={{ color: "hsl(var(--primary))" }}
+              />
               <div className="flex-1">
-                <p className="font-display font-semibold" style={{ color: "hsl(var(--foreground))" }}>
+                <p
+                  className="font-display font-semibold"
+                  style={{ color: "hsl(var(--foreground))" }}
+                >
                   Activez Pilgo Intelligence
                 </p>
-                <p className="text-sm mt-1" style={{ color: "hsl(var(--muted-foreground))" }}>
-                  Ce module global analyse les dépenses de toutes vos activités. Vous pouvez l’activer depuis la page Modules.
+                <p
+                  className="text-sm mt-1"
+                  style={{ color: "hsl(var(--muted-foreground))" }}
+                >
+                  Ce module global analyse les dépenses de toutes vos activités.
+                  Vous pouvez l’activer depuis la page Modules.
                 </p>
                 <Button className="mt-4" onClick={() => navigate("/modules")}>
                   Ouvrir les modules
@@ -198,6 +257,13 @@ export default function Intelligence() {
                 Épargne
                 <TabBadge count={savingAlertCount} />
               </TabsTrigger>
+              <TabsTrigger
+                value="simulation"
+                className="gap-2 whitespace-nowrap px-3 py-2 data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
+              >
+                <SlidersHorizontal size={15} />
+                Simulation
+              </TabsTrigger>{" "}
             </TabsList>
 
             <TabsContent value="anomalies" className="space-y-5">
@@ -222,6 +288,9 @@ export default function Intelligence() {
 
             <TabsContent value="saving" className="space-y-5">
               <SavingPanel />
+            </TabsContent>
+            <TabsContent value="simulation" className="space-y-5">
+              <BudgetSimulationPanel />
             </TabsContent>
           </Tabs>
         )}

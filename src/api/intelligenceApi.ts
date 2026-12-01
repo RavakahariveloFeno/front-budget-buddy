@@ -2,6 +2,98 @@ import { buildAuthHeaders } from './authApi';
 
 const API_URL = `${import.meta.env.VITE_API_URL}/pilgo-intelligence`;
 
+export interface IntelligenceBudgetSimulationConfiguration {
+  durationMonths: number;
+  monthlyIncomeAdjustment: number;
+  monthlyExpenseAdjustment: number;
+  categoryAdjustments: Array<{ categoryId: string | null; monthlyDelta: number }>;
+  oneTimeIncome: number;
+  oneTimeExpense: number;
+  monthlyCommitmentAddition: number;
+  oneTimeCommitment: number;
+  monthlySavingsAllocation: number | null;
+}
+
+export interface IntelligenceBudgetSimulationReference {
+  periodStart: string;
+  periodEnd: string;
+  historyMonths: number;
+  incomeTransactionCount: number;
+  expenseTransactionCount: number;
+  hasFinancialData: boolean;
+  monthlyIncome: number;
+  monthlyExpenses: number;
+  monthlyCommitments: number;
+  monthlyMargin: number;
+  savingsRate: number | null;
+  estimatedSavingCapacity: number;
+  categories: Array<{
+    categoryId: string | null;
+    categoryName: string;
+    color: string | null;
+    monthlyAmount: number;
+    transactionCount: number;
+  }>;
+  engagements: {
+    monthlyRepayment: number;
+    activeBorrowedCount: number;
+    outstandingBorrowed: number;
+  };
+}
+
+export interface IntelligenceBudgetSimulationMonth {
+  index: number;
+  label: string;
+  income: number;
+  expenses: number;
+  commitments: number;
+  margin: number;
+  savingsAllocation: number;
+  remainingAfterSavings: number;
+  cumulativeSavings: number;
+}
+
+export interface IntelligenceBudgetSimulationResult {
+  name: string;
+  durationMonths: number;
+  monthlyIncome: number;
+  monthlyExpenses: number;
+  monthlyCommitments: number;
+  monthlyMargin: number;
+  savingsRate: number | null;
+  monthlySavingsAllocation: number;
+  projectedSavings: number;
+  remainingAfterSavings: number;
+  categories: Array<{
+    categoryId: string | null;
+    categoryName: string;
+    referenceMonthlyAmount: number;
+    simulatedMonthlyAmount: number;
+  }>;  difference: {
+    income: number;
+    expenses: number;
+    commitments: number;
+    margin: number;
+    savingsRate: number | null;
+    savingsCapacity: number;
+  };
+  monthlySeries: IntelligenceBudgetSimulationMonth[];
+  observations: string[];
+}
+
+export interface IntelligenceBudgetSimulationScenario {
+  id: string;
+  name: string;
+  configuration: IntelligenceBudgetSimulationConfiguration;
+  result: IntelligenceBudgetSimulationResult;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface IntelligenceBudgetSimulationSnapshot {
+  reference: IntelligenceBudgetSimulationReference;
+  scenarios: IntelligenceBudgetSimulationScenario[];
+}
 export interface PilgoIntelligenceSettings {
   enabled: boolean;
 }
@@ -671,4 +763,85 @@ export async function getIntelligenceSavingSummary(
   );
   if (!response.ok) throw new Error(await readError(response));
   return response.json();
+}
+export async function getIntelligenceBudgetSimulation(
+  activityId?: string,
+): Promise<IntelligenceBudgetSimulationSnapshot> {
+  const response = await fetch(
+    API_URL + '/simulation' + activityQuery(activityId),
+    { headers: buildAuthHeaders() },
+  );
+  if (!response.ok) throw new Error(await readError(response));
+  return response.json();
+}
+
+export async function previewIntelligenceBudgetSimulation(
+  configuration: IntelligenceBudgetSimulationConfiguration,
+  activityId?: string,
+): Promise<IntelligenceBudgetSimulationResult> {
+  const response = await fetch(
+    API_URL + '/simulation/preview' + activityQuery(activityId),
+    {
+      method: 'POST',
+      headers: buildAuthHeaders(true),
+      body: JSON.stringify(configuration),
+    },
+  );
+  if (!response.ok) throw new Error(await readError(response));
+  return response.json();
+}
+
+export async function saveIntelligenceBudgetSimulation(
+  name: string,
+  configuration: IntelligenceBudgetSimulationConfiguration,
+  activityId?: string,
+): Promise<IntelligenceBudgetSimulationScenario> {
+  const response = await fetch(
+    API_URL + '/simulation/scenarios' + activityQuery(activityId),
+    {
+      method: 'POST',
+      headers: buildAuthHeaders(true),
+      body: JSON.stringify({ name, ...configuration }),
+    },
+  );
+  if (!response.ok) throw new Error(await readError(response));
+  return response.json();
+}
+
+export async function updateIntelligenceBudgetSimulation(
+  scenarioId: string,
+  name: string,
+  configuration: IntelligenceBudgetSimulationConfiguration,
+  activityId?: string,
+): Promise<IntelligenceBudgetSimulationScenario> {
+  const response = await fetch(
+    API_URL +
+      '/simulation/scenarios/' +
+      encodeURIComponent(scenarioId) +
+      activityQuery(activityId),
+    {
+      method: 'PATCH',
+      headers: buildAuthHeaders(true),
+      body: JSON.stringify({ name, ...configuration }),
+    },
+  );
+  if (!response.ok) throw new Error(await readError(response));
+  return response.json();
+}
+
+export async function deleteIntelligenceBudgetSimulation(
+  scenarioId: string,
+  activityId?: string,
+): Promise<void> {
+  const response = await fetch(
+    API_URL +
+      '/simulation/scenarios/' +
+      encodeURIComponent(scenarioId) +
+      activityQuery(activityId),
+    {
+      method: 'DELETE',
+      headers: buildAuthHeaders(),
+    },
+  );
+  if (!response.ok) throw new Error(await readError(response));
 }
