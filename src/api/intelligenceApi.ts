@@ -220,6 +220,118 @@ export interface IntelligenceBehaviorSummary {
   observationCount: number;
 }
 
+export type HealthLevel = "EXCELLENT" | "GOOD" | "FRAGILE" | "CRITICAL";
+export type HealthIndicatorKey =
+  | "BALANCE"
+  | "SAVINGS"
+  | "DEBT"
+  | "BALANCE_EVOLUTION"
+  | "INCOME_STABILITY"
+  | "BUDGET";
+export type HealthIndicatorStatus = "GOOD" | "WARNING" | "CRITICAL" | "NEUTRAL";
+
+export interface IntelligenceHealthIndicator {
+  key: HealthIndicatorKey;
+  label: string;
+  weight: number;
+  available: boolean;
+  score: number | null;
+  status: HealthIndicatorStatus;
+  value: number | null;
+  note: string | null;
+}
+
+export interface IntelligenceHealthObservation {
+  id: string;
+  tone: "INFO" | "POSITIVE" | "WARNING";
+  message: string;
+}
+
+export interface IntelligenceHealthRecommendation {
+  id: string;
+  priority: "HIGH" | "MEDIUM" | "LOW";
+  message: string;
+}
+
+export interface IntelligenceHealthMonthPoint {
+  key: string;
+  label: string;
+  income: number;
+  expense: number;
+  net: number;
+  cumulative: number;
+}
+
+export interface IntelligenceHealthBudgetItem {
+  id: string;
+  period: string;
+  amount: number;
+  spent: number;
+  usageRatio: number | null;
+  activityName: string | null;
+  exceeded: boolean;
+}
+
+export interface IntelligenceFinancialHealth {
+  enabled: boolean;
+  hasEnoughData: boolean;
+  monthsAnalysed: number;
+  periodStart: string | null;
+  periodEnd: string | null;
+  score: number | null;
+  level: HealthLevel | null;
+  reliability: {
+    score: number;
+    level: "LOW" | "MEDIUM" | "HIGH";
+    availableWeight: number;
+  } | null;
+  totalIncome: number;
+  totalExpenses: number;
+  netCashFlow: number;
+  averageMonthlyIncome: number;
+  averageMonthlyExpenses: number;
+  savingsRate: number | null;
+  expenseRatio: number | null;
+  indicators: IntelligenceHealthIndicator[];
+  monthlySeries: IntelligenceHealthMonthPoint[];
+  debt: {
+    monthlyRepayment: number;
+    repaymentRatio: number | null;
+    repaymentsRecorded: boolean;
+    outstandingBorrowed: number;
+    activeBorrowedCount: number;
+    outstandingLent: number;
+    activeLentCount: number;
+  };
+  income: {
+    averageMonthly: number;
+    volatility: number | null;
+    recurringShare: number | null;
+    monthsWithIncome: number;
+  };
+  budget: {
+    budgetCount: number;
+    averageUsageRatio: number | null;
+    overBudgetCount: number;
+    monthlyBudgeted: number;
+    monthlySpent: number;
+    items: IntelligenceHealthBudgetItem[];
+  };
+  strengths: string[];
+  improvements: string[];
+  observations: IntelligenceHealthObservation[];
+  recommendations: IntelligenceHealthRecommendation[];
+  attentionCount: number;
+  explanation: string;
+}
+
+export interface IntelligenceHealthSummary {
+  attentionCount: number;
+  hasEnoughData: boolean;
+  score: number | null;
+  level: HealthLevel | null;
+}
+
 async function readError(response: Response): Promise<string> {
   try {
     const data = await response.json();
@@ -347,6 +459,27 @@ export async function getIntelligenceBehaviorSummary(
 ): Promise<IntelligenceBehaviorSummary> {
   const response = await fetch(
     `${API_URL}/behavior/summary${activityQuery(activityId)}`,
+    { headers: buildAuthHeaders() },
+  );
+  if (!response.ok) throw new Error(await readError(response));
+  return response.json();
+}
+
+export async function getIntelligenceHealth(
+  activityId?: string,
+): Promise<IntelligenceFinancialHealth> {
+  const response = await fetch(`${API_URL}/health${activityQuery(activityId)}`, {
+    headers: buildAuthHeaders(),
+  });
+  if (!response.ok) throw new Error(await readError(response));
+  return response.json();
+}
+
+export async function getIntelligenceHealthSummary(
+  activityId?: string,
+): Promise<IntelligenceHealthSummary> {
+  const response = await fetch(
+    `${API_URL}/health/summary${activityQuery(activityId)}`,
     { headers: buildAuthHeaders() },
   );
   if (!response.ok) throw new Error(await readError(response));

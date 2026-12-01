@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { BrainCircuit, LoaderCircle, Repeat, ShieldAlert, TrendingUp } from "lucide-react";
+import { BrainCircuit, HeartPulse, LoaderCircle, Repeat, ShieldAlert, TrendingUp } from "lucide-react";
 import Header from "@/components/layout/Header";
 import AnomalyDetectionPanel from "@/components/intelligence/AnomalyDetectionPanel";
 import BehaviorPanel from "@/components/intelligence/BehaviorPanel";
 import ExpenseForecastPanel from "@/components/intelligence/ExpenseForecastPanel";
+import HealthPanel from "@/components/intelligence/HealthPanel";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getCurrentUserId } from "@/api/authApi";
@@ -11,6 +12,7 @@ import {
   getIntelligenceAnomalySummary,
   getIntelligenceBehaviorSummary,
   getIntelligenceForecastSummary,
+  getIntelligenceHealthSummary,
   getPilgoIntelligenceSettings,
 } from "@/api/intelligenceApi";
 import { useActivityFilterStore } from "@/stores/activityFilterStore";
@@ -68,9 +70,18 @@ export default function Intelligence() {
     refetchInterval: SUMMARY_REFETCH_INTERVAL_MS,
   });
 
+  const healthSummaryQuery = useQuery({
+    queryKey: ["pilgo-intelligence", "health-summary", currentUserId, selectedActivityId ?? "all"],
+    queryFn: () => getIntelligenceHealthSummary(selectedActivityId ?? undefined),
+    enabled: Boolean(currentUserId) && moduleEnabled,
+    staleTime: 15_000,
+    refetchInterval: SUMMARY_REFETCH_INTERVAL_MS,
+  });
+
   const anomalyAlertCount = anomalySummaryQuery.data?.attentionCount ?? 0;
   const forecastAlertCount = forecastSummaryQuery.data?.alertCount ?? 0;
   const behaviorAlertCount = behaviorSummaryQuery.data?.attentionCount ?? 0;
+  const healthAlertCount = healthSummaryQuery.data?.attentionCount ?? 0;
 
   return (
     <div className="animate-fade-in">
@@ -132,6 +143,14 @@ export default function Intelligence() {
                 Habitudes
                 <TabBadge count={behaviorAlertCount} />
               </TabsTrigger>
+              <TabsTrigger
+                value="health"
+                className="gap-2 whitespace-nowrap px-3 py-2 data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
+              >
+                <HeartPulse size={15} />
+                Santé
+                <TabBadge count={healthAlertCount} />
+              </TabsTrigger>
             </TabsList>
 
             <TabsContent value="anomalies" className="space-y-5">
@@ -144,6 +163,10 @@ export default function Intelligence() {
 
             <TabsContent value="behavior" className="space-y-5">
               <BehaviorPanel />
+            </TabsContent>
+
+            <TabsContent value="health" className="space-y-5">
+              <HealthPanel />
             </TabsContent>
           </Tabs>
         )}
