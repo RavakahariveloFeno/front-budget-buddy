@@ -117,6 +117,109 @@ export interface IntelligenceForecastSummary {
   trend: ForecastTrend;
 }
 
+export type BehaviorRegularity = "REGULAR" | "OCCASIONAL" | "RARE";
+export type BehaviorDirection = "UP" | "DOWN" | "STABLE" | "NEW" | "STOPPED";
+export type BehaviorPeriodKey = "START" | "MIDDLE" | "END";
+export type BehaviorObservationTone = "INFO" | "POSITIVE" | "WARNING";
+export type BehaviorConcentrationLabel = "DIVERSIFIED" | "BALANCED" | "CONCENTRATED";
+
+export interface IntelligenceBehaviorEvolution {
+  direction: BehaviorDirection;
+  changePercent: number | null;
+  recentMonthlyAverage: number;
+  previousMonthlyAverage: number;
+}
+
+export interface IntelligenceBehaviorCategory {
+  categoryId: string | null;
+  categoryName: string;
+  color: string | null;
+  total: number;
+  share: number;
+  transactionCount: number;
+  averageAmount: number;
+  monthlyFrequency: number;
+  monthlyAverage: number;
+  monthsWithActivity: number;
+  regularity: BehaviorRegularity;
+  evolution: IntelligenceBehaviorEvolution;
+}
+
+export interface IntelligenceBehaviorWeekday {
+  index: number;
+  label: string;
+  total: number;
+  averagePerDay: number;
+  transactionCount: number;
+  share: number;
+}
+
+export interface IntelligenceBehaviorPeriod {
+  key: BehaviorPeriodKey;
+  label: string;
+  total: number;
+  averagePerDay: number;
+  transactionCount: number;
+  share: number;
+}
+
+export interface IntelligenceBehaviorWeekendComparison {
+  weekendAveragePerDay: number;
+  weekdayAveragePerDay: number;
+  weekendShare: number;
+  differencePercent: number | null;
+  weekendTransactionCount: number;
+  weekdayTransactionCount: number;
+}
+
+export interface IntelligenceBehaviorObservation {
+  id: string;
+  tone: BehaviorObservationTone;
+  scope: "CATEGORY" | "WEEKDAY" | "PERIOD" | "FREQUENCY" | "EVOLUTION";
+  title: string;
+  message: string;
+}
+
+export interface IntelligenceBehaviorMonthPoint {
+  key: string;
+  label: string;
+  total: number;
+}
+
+export interface IntelligenceBehavior {
+  enabled: boolean;
+  hasEnoughData: boolean;
+  minimumMonths: number;
+  minimumTransactions: number;
+  observedMonths: number;
+  analysisMonths: number;
+  transactionCount: number;
+  periodStart: string | null;
+  periodEnd: string | null;
+  totalAmount: number;
+  averageMonthlyAmount: number | null;
+  categories: IntelligenceBehaviorCategory[];
+  dominantCategory: IntelligenceBehaviorCategory | null;
+  concentrationIndex: number | null;
+  concentrationLabel: BehaviorConcentrationLabel | null;
+  weekdays: IntelligenceBehaviorWeekday[];
+  weekdayPeak: IntelligenceBehaviorWeekday | null;
+  weekendVsWeekday: IntelligenceBehaviorWeekendComparison | null;
+  periods: IntelligenceBehaviorPeriod[];
+  periodPeak: IntelligenceBehaviorPeriod | null;
+  monthlySeries: IntelligenceBehaviorMonthPoint[];
+  evolutionWindowMonths: number;
+  observations: IntelligenceBehaviorObservation[];
+  attentionCount: number;
+  explanation: string;
+}
+
+export interface IntelligenceBehaviorSummary {
+  attentionCount: number;
+  hasEnoughData: boolean;
+  observationCount: number;
+}
+
 async function readError(response: Response): Promise<string> {
   try {
     const data = await response.json();
@@ -222,6 +325,28 @@ export async function getIntelligenceForecastSummary(
 ): Promise<IntelligenceForecastSummary> {
   const response = await fetch(
     `${API_URL}/forecast/summary${activityQuery(activityId)}`,
+    { headers: buildAuthHeaders() },
+  );
+  if (!response.ok) throw new Error(await readError(response));
+  return response.json();
+}
+
+export async function getIntelligenceBehavior(
+  activityId?: string,
+): Promise<IntelligenceBehavior> {
+  const response = await fetch(
+    `${API_URL}/behavior${activityQuery(activityId)}`,
+    { headers: buildAuthHeaders() },
+  );
+  if (!response.ok) throw new Error(await readError(response));
+  return response.json();
+}
+
+export async function getIntelligenceBehaviorSummary(
+  activityId?: string,
+): Promise<IntelligenceBehaviorSummary> {
+  const response = await fetch(
+    `${API_URL}/behavior/summary${activityQuery(activityId)}`,
     { headers: buildAuthHeaders() },
   );
   if (!response.ok) throw new Error(await readError(response));

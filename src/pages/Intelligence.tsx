@@ -1,13 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import { BrainCircuit, LoaderCircle, ShieldAlert, TrendingUp } from "lucide-react";
+import { BrainCircuit, LoaderCircle, Repeat, ShieldAlert, TrendingUp } from "lucide-react";
 import Header from "@/components/layout/Header";
 import AnomalyDetectionPanel from "@/components/intelligence/AnomalyDetectionPanel";
+import BehaviorPanel from "@/components/intelligence/BehaviorPanel";
 import ExpenseForecastPanel from "@/components/intelligence/ExpenseForecastPanel";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getCurrentUserId } from "@/api/authApi";
 import {
   getIntelligenceAnomalySummary,
+  getIntelligenceBehaviorSummary,
   getIntelligenceForecastSummary,
   getPilgoIntelligenceSettings,
 } from "@/api/intelligenceApi";
@@ -58,8 +60,17 @@ export default function Intelligence() {
     refetchInterval: SUMMARY_REFETCH_INTERVAL_MS,
   });
 
+  const behaviorSummaryQuery = useQuery({
+    queryKey: ["pilgo-intelligence", "behavior-summary", currentUserId, selectedActivityId ?? "all"],
+    queryFn: () => getIntelligenceBehaviorSummary(selectedActivityId ?? undefined),
+    enabled: Boolean(currentUserId) && moduleEnabled,
+    staleTime: 15_000,
+    refetchInterval: SUMMARY_REFETCH_INTERVAL_MS,
+  });
+
   const anomalyAlertCount = anomalySummaryQuery.data?.attentionCount ?? 0;
   const forecastAlertCount = forecastSummaryQuery.data?.alertCount ?? 0;
+  const behaviorAlertCount = behaviorSummaryQuery.data?.attentionCount ?? 0;
 
   return (
     <div className="animate-fade-in">
@@ -113,6 +124,14 @@ export default function Intelligence() {
                 Prévisions
                 <TabBadge count={forecastAlertCount} />
               </TabsTrigger>
+              <TabsTrigger
+                value="behavior"
+                className="gap-2 whitespace-nowrap px-3 py-2 data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
+              >
+                <Repeat size={15} />
+                Habitudes
+                <TabBadge count={behaviorAlertCount} />
+              </TabsTrigger>
             </TabsList>
 
             <TabsContent value="anomalies" className="space-y-5">
@@ -121,6 +140,10 @@ export default function Intelligence() {
 
             <TabsContent value="forecast" className="space-y-5">
               <ExpenseForecastPanel />
+            </TabsContent>
+
+            <TabsContent value="behavior" className="space-y-5">
+              <BehaviorPanel />
             </TabsContent>
           </Tabs>
         )}

@@ -11,8 +11,6 @@ import {
 import {
   AlertTriangle,
   Gauge,
-  Info,
-  LoaderCircle,
   Minus,
   Sparkles,
   TrendingDown,
@@ -25,27 +23,16 @@ import {
   type ForecastTrend,
 } from "@/api/intelligenceApi";
 import { formatCurrency } from "@/data/staticData";
-import { Button } from "@/components/ui/button";
 import { useActivityFilterStore } from "@/stores/activityFilterStore";
-
-const TOOLTIP_STYLE = {
-  contentStyle: {
-    background: "hsl(225, 27%, 12%)",
-    border: "1px solid hsl(224, 22%, 18%)",
-    borderRadius: "8px",
-    fontSize: "12px",
-    color: "hsl(213, 31%, 93%)",
-  },
-};
-
-const CATEGORY_FALLBACK_COLORS = [
-  "hsl(158,64%,52%)",
-  "hsl(217,91%,60%)",
-  "hsl(38,92%,55%)",
-  "hsl(263,70%,62%)",
-  "hsl(351,75%,58%)",
-  "hsl(186,74%,56%)",
-];
+import {
+  CATEGORY_FALLBACK_COLORS,
+  CHART_TOOLTIP_STYLE as TOOLTIP_STYLE,
+} from "@/components/intelligence/chartTheme";
+import {
+  PanelError,
+  PanelInsufficientData,
+  PanelLoading,
+} from "@/components/intelligence/PanelStates";
 
 const TREND_META: Record<
   ForecastTrend,
@@ -99,68 +86,7 @@ function formatPercent(value: number | null): string {
 }
 
 function ForecastLoading() {
-  return (
-    <div className="stat-card flex items-center gap-3 text-sm" style={{ color: "hsl(var(--muted-foreground))" }}>
-      <LoaderCircle size={16} className="animate-spin" />
-      Calcul des prévisions à partir de votre historique…
-    </div>
-  );
-}
-
-interface InsufficientDataProps {
-  observedMonths: number;
-  minimumMonths: number;
-  explanation: string;
-}
-
-function InsufficientDataCard({ forecast }: { forecast: InsufficientDataProps }) {
-  const progress = forecast.minimumMonths > 0
-    ? Math.min(100, Math.round((forecast.observedMonths / forecast.minimumMonths) * 100))
-    : 0;
-
-  return (
-    <div
-      className="rounded-2xl border p-6"
-      style={{ borderColor: "hsl(var(--border))", background: "hsl(var(--card))" }}
-    >
-      <div className="flex items-start gap-3">
-        <div
-          className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
-          style={{ background: "hsl(var(--info-dim))", color: "hsl(var(--info))" }}
-        >
-          <Info size={19} />
-        </div>
-        <div className="flex-1">
-          <p className="font-display font-semibold" style={{ color: "hsl(var(--foreground))" }}>
-            Prévision indisponible pour le moment
-          </p>
-          <p className="text-sm mt-1" style={{ color: "hsl(var(--muted-foreground))" }}>
-            {forecast.explanation}
-          </p>
-
-          <div className="mt-4 rounded-xl p-4" style={{ background: "hsl(var(--secondary))" }}>
-            <div className="flex items-center justify-between text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
-              <span>Historique disponible</span>
-              <span style={{ color: "hsl(var(--foreground))" }}>
-                {forecast.observedMonths} / {forecast.minimumMonths} mois minimum
-              </span>
-            </div>
-            <div className="mt-2 h-1.5 rounded-full" style={{ background: "hsl(var(--border))" }}>
-              <div
-                className="h-1.5 rounded-full transition-all"
-                style={{ width: `${progress}%`, background: "hsl(var(--info))" }}
-              />
-            </div>
-          </div>
-
-          <p className="text-xs mt-3" style={{ color: "hsl(var(--muted-foreground))" }}>
-            Les prévisions ne sont affichées que lorsque l’historique est suffisant, afin d’éviter des estimations trompeuses.
-            Continuez à enregistrer vos dépenses pour débloquer cette fonctionnalité.
-          </p>
-        </div>
-      </div>
-    </div>
-  );
+  return <PanelLoading message="Calcul des prévisions à partir de votre historique…" />;
 }
 
 export default function ExpenseForecastPanel() {
@@ -180,26 +106,38 @@ export default function ExpenseForecastPanel() {
 
   if (forecastQuery.isError) {
     return (
-      <div className="rounded-xl border p-5" style={{ borderColor: "hsl(var(--destructive) / 0.35)", color: "hsl(var(--destructive))" }}>
-        <p>Impossible de calculer les prévisions pour le moment.</p>
-        <Button variant="outline" className="mt-3" onClick={() => void forecastQuery.refetch()}>
-          Réessayer
-        </Button>
-      </div>
+      <PanelError
+        message="Impossible de calculer les prévisions pour le moment."
+        onRetry={() => void forecastQuery.refetch()}
+      />
     );
   }
 
   const forecast = forecastQuery.data;
   if (!forecast) {
     return (
-      <InsufficientDataCard
-        forecast={{ observedMonths: 0, minimumMonths: 3, explanation: "Aucune donnée disponible pour le moment." }}
+      <PanelInsufficientData
+        title="Prévision indisponible pour le moment"
+        explanation="Aucune donnée disponible pour le moment."
+        observedMonths={0}
+        minimumMonths={3}
+        progressDetail="0 / 3 mois minimum"
+        footer="Les prévisions ne sont affichées que lorsque l’historique est suffisant, afin d’éviter des estimations trompeuses."
       />
     );
   }
 
   if (!forecast.hasEnoughData || forecast.forecast === null) {
-    return <InsufficientDataCard forecast={forecast} />;
+    return (
+      <PanelInsufficientData
+        title="Prévision indisponible pour le moment"
+        explanation={forecast.explanation}
+        observedMonths={forecast.observedMonths}
+        minimumMonths={forecast.minimumMonths}
+        progressDetail={`${forecast.observedMonths} / ${forecast.minimumMonths} mois minimum`}
+        footer="Les prévisions ne sont affichées que lorsque l’historique est suffisant, afin d’éviter des estimations trompeuses. Continuez à enregistrer vos dépenses pour débloquer cette fonctionnalité."
+      />
+    );
   }
 
   const trend = TREND_META[forecast.trend];
