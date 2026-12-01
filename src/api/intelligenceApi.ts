@@ -44,6 +44,79 @@ export interface IntelligenceAnomalySummary {
   attentionCount: number;
 }
 
+export type ForecastTrend = "UP" | "DOWN" | "STABLE";
+export type ForecastMethod = "AVERAGE" | "WEIGHTED_MOVING_AVERAGE" | "WMA_WITH_REGRESSION";
+export type ForecastReliabilityLevel = "LOW" | "MEDIUM" | "HIGH";
+
+export interface IntelligenceForecastPoint {
+  key: string;
+  label: string;
+  actual: number | null;
+  forecast: number | null;
+  partial: boolean;
+}
+
+export interface IntelligenceForecastCategory {
+  categoryId: string | null;
+  categoryName: string;
+  color: string | null;
+  forecast: number;
+  share: number;
+  previousMonth: number;
+  changePercent: number | null;
+  baselineAverage: number;
+  method: ForecastMethod;
+  lowConfidence: boolean;
+}
+
+export interface IntelligenceForecastAlert {
+  id: string;
+  scope: "GLOBAL" | "CATEGORY";
+  categoryId: string | null;
+  label: string;
+  message: string;
+  level: "LOW" | "MEDIUM" | "HIGH";
+}
+
+export interface IntelligenceForecastReliability {
+  score: number;
+  level: ForecastReliabilityLevel;
+  monthsWithData: number;
+  volatility: number;
+}
+
+export interface IntelligenceForecast {
+  enabled: boolean;
+  hasEnoughData: boolean;
+  minimumMonths: number;
+  observedMonths: number;
+  targetMonth: { key: string; label: string } | null;
+  previousMonth: { key: string; label: string; total: number } | null;
+  currentMonth: { key: string; label: string; total: number } | null;
+  forecast: number | null;
+  changeAmount: number | null;
+  changePercent: number | null;
+  trend: ForecastTrend;
+  trendChangePercent: number | null;
+  method: ForecastMethod | null;
+  regressionRSquared: number | null;
+  averageMonthly: number | null;
+  weightedWindowMonths: number;
+  historyMonths: number;
+  reliability: IntelligenceForecastReliability | null;
+  series: IntelligenceForecastPoint[];
+  categories: IntelligenceForecastCategory[];
+  alerts: IntelligenceForecastAlert[];
+  alertCount: number;
+  explanation: string;
+}
+
+export interface IntelligenceForecastSummary {
+  alertCount: number;
+  hasEnoughData: boolean;
+  trend: ForecastTrend;
+}
+
 async function readError(response: Response): Promise<string> {
   try {
     const data = await response.json();
@@ -131,4 +204,26 @@ export async function markAllIntelligenceAnomaliesAsSeen(
     },
   );
   if (!response.ok) throw new Error(await readError(response));
+}
+
+export async function getIntelligenceForecast(
+  activityId?: string,
+): Promise<IntelligenceForecast> {
+  const response = await fetch(
+    `${API_URL}/forecast${activityQuery(activityId)}`,
+    { headers: buildAuthHeaders() },
+  );
+  if (!response.ok) throw new Error(await readError(response));
+  return response.json();
+}
+
+export async function getIntelligenceForecastSummary(
+  activityId?: string,
+): Promise<IntelligenceForecastSummary> {
+  const response = await fetch(
+    `${API_URL}/forecast/summary${activityQuery(activityId)}`,
+    { headers: buildAuthHeaders() },
+  );
+  if (!response.ok) throw new Error(await readError(response));
+  return response.json();
 }
