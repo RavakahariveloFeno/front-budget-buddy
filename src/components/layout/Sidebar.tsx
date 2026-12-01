@@ -1,4 +1,4 @@
-import { useMemo, useState, type ComponentType, type CSSProperties } from "react";
+import { Fragment, useMemo, useState, type ComponentType, type CSSProperties } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -15,12 +15,14 @@ import {
   ChevronLeft,
   ChevronRight,
   LayoutGrid,
+  BrainCircuit,
 } from "lucide-react";
-import { getCurrentUser } from "@/api/authApi";
+import { getCurrentUser, getCurrentUserId } from "@/api/authApi";
 import { useActiveManagedProfile } from "@/hooks/useActiveManagedProfile";
 import { useActivityFilterStore } from "@/stores/activityFilterStore";
 import { useQuery } from "@tanstack/react-query";
 import { getActivityModules } from "@/api/moduleApi";
+import { getIntelligenceAnomalySummary, getPilgoIntelligenceSettings } from "@/api/intelligenceApi";
 import { getActivities } from "@/api/activityApi";
 import { PREDEFINED_MODULES } from "@/data/staticData";
 import * as Icons from "lucide-react";
@@ -55,12 +57,27 @@ export default function Sidebar({
   onNavigate?: () => void;
 }) {
   const currentUser = getCurrentUser();
+  const currentUserId = getCurrentUserId();
   const isManagedProfile = Boolean(currentUser?.profileId);
   const isSuperAdminUser = currentUser?.role === "SUPERADMIN";
   const { data: managedProfile } = useActiveManagedProfile();
   const selectedActivityId = useActivityFilterStore((state) => state.selectedActivityId);
   const [collapsed, setCollapsed] = useState(false);
   const getModuleStatus = useModuleCatalogStore((s) => s.getModuleStatus);
+  const { data: intelligenceSettings } = useQuery({
+    queryKey: ["pilgo-intelligence", "settings", currentUserId],
+    queryFn: getPilgoIntelligenceSettings,
+    enabled: Boolean(currentUserId),
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+  });
+  const { data: intelligenceSummary } = useQuery({
+    queryKey: ["pilgo-intelligence", "summary", currentUserId, selectedActivityId ?? "all"],
+    queryFn: () => getIntelligenceAnomalySummary(selectedActivityId ?? undefined),
+    enabled: Boolean(intelligenceSettings?.enabled),
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+  });
   const location = useLocation();
   const isDrawer = mode === "drawer";
   const effectiveCollapsed = isDrawer ? false : collapsed;
@@ -145,6 +162,10 @@ export default function Sidebar({
     visibleActivities,
   ]);
 
+  const canViewIntelligence =
+    Boolean(intelligenceSettings?.enabled) &&
+    (!isManagedProfile || (managedProfile?.menuAccess ?? []).includes("expenses"));
+
   const visibleNavItems = useMemo(() => {
     const baseItems = [...navItems, ...(isSuperAdminUser ? [superAdminNavItem] : [])];
     const effectiveItems = selectedActivityId ? baseItems.filter((item) => item.key !== "activities") : baseItems;
@@ -186,17 +207,63 @@ export default function Sidebar({
 
       {/* Nav */}
       <nav className="flex-1 px-2 py-4 space-y-0.5 overflow-y-auto">
-        {visibleNavItems.map(({ to, icon: Icon, label }) => {
+        {visibleNavItems.map(({ key, to, icon: Icon, label }) => {
           const isActive = to === "/" ? location.pathname === "/" : location.pathname.startsWith(to);
           return (
-            <NavLink key={to} to={to} onClick={onNavigate}>
+            <Fragment key={to}>
+            <NavLink to={to} onClick={onNavigate}>
               <div className={`nav-item ${isActive ? "active" : ""}`} title={effectiveCollapsed ? label : undefined}>
                 <Icon size={18} className="flex-shrink-0" />
                 {!effectiveCollapsed && <span className="animate-fade-in truncate">{label}</span>}
               </div>
             </NavLink>
+            {key === "dashboard" && canViewIntelligence && (
+              <NavLink to="/intelligence" onClick={onNavigate}>
+                <div
+                  className={`nav-item ${location.pathname.startsWith("/intelligence") ? "active" : ""}`}
+                  title={
+                    effectiveCollapsed
+                      ? `Pilgo Intelligence${intelligenceSummary?.attentionCount ? ` ${intelligenceSummary.attentionCount}` : ""}`
+                      : undefined
+                  }
+                >
+                  <BrainCircuit size={18} className="flex-shrink-0" />
+                  {!effectiveCollapsed && (
+                    <span className="animate-fade-in truncate">Pilgo Intelligence</span>
+                  )}
+                  {(intelligenceSummary?.attentionCount ?? 0) > 0 && (
+                    <span
+                      className="ml-auto min-w-5 h-5 px-1 rounded-full flex items-center justify-center text-[10px] font-semibold"
+                      style={{ background: "hsl(var(--destructive))", color: "hsl(var(--destructive-foreground))" }}
+                      aria-label={`${intelligenceSummary?.attentionCount} anomalies à consulter`}
+                    >
+                      {(intelligenceSummary?.attentionCount ?? 0) > 99
+                        ? "99+"
+                        : intelligenceSummary?.attentionCount}
+                    </span>
+                  )}
+                </div>
+              </NavLink>
+            )}
+            </Fragment>
           );
         })}
+        {canViewIntelligence && !visibleNavItems.some((item) => item.key === "dashboard") && (
+          <NavLink to="/intelligence" onClick={onNavigate}>
+            <div className={`nav-item ${location.pathname.startsWith("/intelligence") ? "active" : ""}`}>
+              <BrainCircuit size={18} className="flex-shrink-0" />
+              {!effectiveCollapsed && <span className="animate-fade-in truncate">Pilgo Intelligence</span>}
+              {(intelligenceSummary?.attentionCount ?? 0) > 0 && (
+                <span
+                  className="ml-auto min-w-5 h-5 px-1 rounded-full flex items-center justify-center text-[10px] font-semibold"
+                  style={{ background: "hsl(var(--destructive))", color: "hsl(var(--destructive-foreground))" }}
+                >
+                  {(intelligenceSummary?.attentionCount ?? 0) > 99 ? "99+" : intelligenceSummary?.attentionCount}
+                </span>
+              )}
+            </div>
+          </NavLink>
+        )}
 
         {((selectedActivityId && visibleModules.length > 0) || (!selectedActivityId && activityModuleGroups.length > 0)) && (
           <div className="pt-3 mt-3 border-t" style={{ borderColor: "hsl(var(--sidebar-border))" }}>

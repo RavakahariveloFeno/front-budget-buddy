@@ -287,6 +287,17 @@ export const PREDEFINED_MODULES: AppModule[] = [
       { id: "menu-rapports", label: "Rapports", icon: "FileBarChart", path: "rapports" },
     ],
   },
+
+  {
+    id: "mod-pilgo-intelligence",
+    name: "Pilgo Intelligence",
+    description: "Analysez vos finances intelligemment grâce à des algorithmes statistiques permettant de détecter les anomalies, anticiper les dépenses et mieux comprendre vos habitudes financières.",
+    icon: "BrainCircuit",
+    color: "primary",
+    menus: [
+      { id: "menu-anomalies", label: "Anomalies", icon: "TriangleAlert", path: "anomalies" },
+    ],
+  },
 ];
 
 // Many-to-many link between Activity and Module

@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { Download, LayoutGrid, Unlink } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { BrainCircuit, Download, LayoutGrid, Unlink } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Header from "@/components/layout/Header";
 import { PREDEFINED_MODULES, type Activity } from "@/data/staticData";
 import { getActivities } from "@/api/activityApi";
 import { getActivityModules, setActivityModules } from "@/api/moduleApi";
 import { toast } from "@/hooks/use-toast";
-import { getCurrentUser } from "@/api/authApi";
+import { getCurrentUser, getCurrentUserId } from "@/api/authApi";
+import { getPilgoIntelligenceSettings, setPilgoIntelligenceEnabled } from "@/api/intelligenceApi";
 import { useModuleStore } from "@/stores/moduleStore";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -52,12 +53,26 @@ function getStatusStyles(status: ModuleCatalogStatus): { bg: string; color: stri
 
 export default function Modules() {
   const queryClient = useQueryClient();
-  const isManagedProfile = Boolean(getCurrentUser()?.profileId);
+  const currentUser = getCurrentUser();
+  const currentUserId = getCurrentUserId();
+  const isManagedProfile = Boolean(currentUser?.profileId);
+  const intelligenceModule = useMemo(
+    () => PREDEFINED_MODULES.find((module) => module.id === "mod-pilgo-intelligence"),
+    [],
+  );
+  const intelligenceSettingsKey = ["pilgo-intelligence", "settings", currentUserId];
+  const { data: intelligenceSettings, isLoading: intelligenceSettingsLoading } = useQuery({
+    queryKey: intelligenceSettingsKey,
+    queryFn: getPilgoIntelligenceSettings,
+    enabled: Boolean(currentUserId),
+  });
+  const intelligenceEnabled = Boolean(intelligenceSettings?.enabled);
   const setLinks = useModuleStore((s) => s.setLinks);
   const [activities, setActivities] = useState<Activity[]>([]);
   const [modulesByActivityId, setModulesByActivityId] = useState<Record<string, string[]>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [savingKey, setSavingKey] = useState<string | null>(null);
+  const [savingIntelligence, setSavingIntelligence] = useState(false);
   const [activeModuleId, setActiveModuleId] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedActivityIds, setSelectedActivityIds] = useState<string[]>([]);
@@ -129,6 +144,27 @@ export default function Modules() {
         : activities.filter((activity) => (modulesByActivityId[activity.id] ?? []).includes(activeModuleId)),
     [activeModuleId, activities, modulesByActivityId],
   );
+
+  const togglePilgoIntelligence = async () => {
+    if (isManagedProfile || savingIntelligence) return;
+    setSavingIntelligence(true);
+    try {
+      const settings = await setPilgoIntelligenceEnabled(!intelligenceEnabled);
+      queryClient.setQueryData(intelligenceSettingsKey, settings);
+      await queryClient.invalidateQueries({ queryKey: ["pilgo-intelligence"] });
+      toast({
+        title: settings.enabled ? "Pilgo Intelligence activé" : "Pilgo Intelligence désactivé",
+        description: settings.enabled
+          ? "L'analyse concerne toutes les activités."
+          : "Le module a été désactivé.",
+      });
+    } catch (error) {
+      console.error("Impossible de modifier Pilgo Intelligence.", error);
+      toast({ title: "Erreur", description: "Impossible de modifier le module pour le moment." });
+    } finally {
+      setSavingIntelligence(false);
+    }
+  };
 
   const openImportModal = (moduleId: string) => {
     setModalMode("import");
@@ -259,6 +295,60 @@ export default function Modules() {
       <Header title="Modules" subtitle="Assigner les modules aux activités" />
 
       <div className="p-6 space-y-6">
+        <div
+          className="rounded-2xl border p-5"
+          style={{ borderColor: "hsl(var(--border))", background: "hsl(var(--card))" }}
+        >
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <div
+                className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0"
+                style={{ background: "hsl(var(--primary-dim))", color: "hsl(var(--primary))" }}
+              >
+                <BrainCircuit size={20} />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-display font-semibold" style={{ color: "hsl(var(--foreground))" }}>
+                    {intelligenceModule?.name ?? "Pilgo Intelligence"}
+                  </p>
+                  <span
+                    className="text-[10px] px-2 py-0.5 rounded-full border"
+                    style={{ borderColor: "hsl(var(--primary) / 0.35)", color: "hsl(var(--primary))" }}
+                  >
+                    Module global
+                  </span>
+                </div>
+                <p className="text-xs mt-1 max-w-3xl" style={{ color: "hsl(var(--muted-foreground))" }}>
+                  {intelligenceModule?.description}
+                </p>
+                <p className="text-[11px] mt-2" style={{ color: "hsl(var(--muted-foreground))" }}>
+                  La détection d’anomalies s’applique automatiquement à toutes les activités et suit le filtre du header.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 sm:justify-end">
+              <span className="text-xs" style={{ color: intelligenceEnabled ? "hsl(var(--success))" : "hsl(var(--muted-foreground))" }}>
+                {intelligenceSettingsLoading ? "Chargement…" : intelligenceEnabled ? "Activé" : "Désactivé"}
+              </span>
+              <Button
+                onClick={() => void togglePilgoIntelligence()}
+                disabled={isManagedProfile || intelligenceSettingsLoading || savingIntelligence}
+                className="min-w-28"
+                variant={intelligenceEnabled ? "outline" : "default"}
+              >
+                {savingIntelligence ? "…" : intelligenceEnabled ? "Désactiver" : "Activer"}
+              </Button>
+            </div>
+          </div>
+          {isManagedProfile && (
+            <p className="text-[11px] mt-3" style={{ color: "hsl(var(--muted-foreground))" }}>
+              {intelligenceEnabled
+                ? "Ce module est activé par le compte principal."
+                : "L’activation est réservée au compte principal."}
+            </p>
+          )}
+        </div>
         {isLoading ? (
           <div className="stat-card text-sm" style={{ color: "hsl(var(--muted-foreground))" }}>
             Chargement des activités...
