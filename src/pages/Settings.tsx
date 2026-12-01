@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,7 +17,8 @@ import { useNavigate } from "react-router-dom";
 import { PREDEFINED_MODULES } from "@/data/staticData";
 import type { Activity } from "@/data/staticData";
 import { MENU_ACCESS_ITEMS } from "@/data/menuAccess";
-import { changePassword, clearSessionToken, getCurrentUser, updateCachedCurrentUserProfile } from "@/api/authApi";
+import { changePassword, clearSessionToken, getCurrentUser, getCurrentUserId, updateCachedCurrentUserProfile } from "@/api/authApi";
+import { getPilgoIntelligenceSettings } from "@/api/intelligenceApi";
 import { updateCurrentUserProfile } from "@/api/userApi";
 import { useToast } from "@/hooks/use-toast";
 import { getActivities } from "@/api/activityApi";
@@ -37,7 +39,6 @@ const ROLE_OPTIONS: { value: ProfileRole; label: string }[] = [
   { value: "user", label: "Utilisateur" },
 ];
 
-const MANAGED_PROFILE_MENU_ITEMS = MENU_ACCESS_ITEMS.filter((item) => item.key !== "settings");
 const MODULES_MENU_KEY = "modules";
 const ACTIVITIES_MENU_KEY = "activities";
 
@@ -70,6 +71,18 @@ export default function Settings() {
   const { toast } = useToast();
   const navigate = useNavigate();
   const currentUser = getCurrentUser();
+  const currentUserId = getCurrentUserId();
+  const { data: intelligenceSettings } = useQuery({
+    queryKey: ["pilgo-intelligence", "settings", currentUserId],
+    queryFn: getPilgoIntelligenceSettings,
+    enabled: Boolean(currentUserId),
+  });
+  const managedProfileMenuItems = useMemo(
+    () => MENU_ACCESS_ITEMS.filter(
+      (item) => item.key !== "settings" && (item.key !== "intelligence" || Boolean(intelligenceSettings?.enabled)),
+    ),
+    [intelligenceSettings?.enabled],
+  );
 
   const [firstName, setFirstName] = useState(currentUser?.firstName || "Admin");
   const [lastName, setLastName] = useState(currentUser?.lastName || "Pilgo");
@@ -807,7 +820,7 @@ export default function Settings() {
             <div className="space-y-2">
               <Label className="text-muted-foreground text-sm">Acces aux menus</Label>
               <div className="space-y-2 rounded-lg border border-border p-3" style={{ background: "hsl(var(--input))" }}>
-                {MANAGED_PROFILE_MENU_ITEMS.map((item) => (
+                {managedProfileMenuItems.map((item) => (
                   <label key={item.key} className="flex items-center gap-3 cursor-pointer py-1">
                     <Checkbox
                       checked={

@@ -94,7 +94,7 @@ const App = () => (
             <Route path="/balances" element={<MenuRoute menuKey="balances"><Balances /></MenuRoute>} />
             <Route path="/activities" element={<MenuRoute menuKey="activities"><Activities /></MenuRoute>} />
             <Route path="/modules" element={<MenuRoute menuKey="modules"><Modules /></MenuRoute>} />
-            <Route path="/intelligence" element={<MenuRoute menuKey="expenses"><Intelligence /></MenuRoute>} />
+            <Route path="/intelligence" element={<MenuRoute menuKey="intelligence"><Intelligence /></MenuRoute>} />
             <Route path="/activities/:activityId" element={<MenuRoute menuKey="activities"><ActivityDetail /></MenuRoute>} />
             <Route path="/activities/:activityId/modules/:moduleId/:menuPath" element={<MenuRoute menuKey="activities"><ModuleMenuPage /></MenuRoute>} />
             <Route path="/incomes" element={<MenuRoute menuKey="incomes"><Incomes /></MenuRoute>} />
