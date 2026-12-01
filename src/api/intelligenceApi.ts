@@ -332,6 +332,76 @@ export interface IntelligenceHealthSummary {
   level: HealthLevel | null;
 }
 
+export type RecurringFrequency =
+  | "WEEKLY"
+  | "BIWEEKLY"
+  | "MONTHLY"
+  | "BIMONTHLY"
+  | "QUARTERLY"
+  | "CUSTOM";
+export type RecurringAmountType = "FIXED" | "VARIABLE";
+export type RecurringConfidenceLevel = "HIGH" | "MEDIUM" | "LOW";
+
+export interface IntelligenceRecurringItem {
+  id: string;
+  label: string;
+  categoryId: string | null;
+  categoryName: string | null;
+  color: string | null;
+  activityName: string | null;
+  averageAmount: number;
+  lastAmount: number;
+  amountType: RecurringAmountType;
+  frequency: RecurringFrequency;
+  frequencyLabel: string;
+  intervalDays: number;
+  occurrences: number;
+  firstDate: string;
+  lastDate: string;
+  nextDate: string | null;
+  overdueDays: number;
+  monthlyEquivalent: number;
+  regularity: number;
+  confidence: number;
+  confidenceLevel: RecurringConfidenceLevel;
+}
+
+export interface IntelligenceRecurringObservation {
+  id: string;
+  tone: "INFO" | "POSITIVE" | "WARNING";
+  message: string;
+}
+
+export interface IntelligenceRecurringExpenses {
+  enabled: boolean;
+  hasEnoughData: boolean;
+  monthsAnalysed: number;
+  analyzedExpenses: number;
+  periodStart: string | null;
+  periodEnd: string | null;
+  items: IntelligenceRecurringItem[];
+  count: number;
+  fixedCount: number;
+  variableCount: number;
+  overdueCount: number;
+  totalMonthlyRecurring: number;
+  fixedMonthlyTotal: number;
+  variableMonthlyTotal: number;
+  averageMonthlyExpenses: number;
+  shareOfMonthlyExpenses: number | null;
+  observations: IntelligenceRecurringObservation[];
+  attentionCount: number;
+  explanation: string;
+}
+
+export interface IntelligenceRecurringSummary {
+  attentionCount: number;
+  hasEnoughData: boolean;
+  count: number;
+  overdueCount: number;
+  totalMonthlyRecurring: number;
+}
+
 async function readError(response: Response): Promise<string> {
   try {
     const data = await response.json();
@@ -480,6 +550,28 @@ export async function getIntelligenceHealthSummary(
 ): Promise<IntelligenceHealthSummary> {
   const response = await fetch(
     `${API_URL}/health/summary${activityQuery(activityId)}`,
+    { headers: buildAuthHeaders() },
+  );
+  if (!response.ok) throw new Error(await readError(response));
+  return response.json();
+}
+
+export async function getIntelligenceRecurring(
+  activityId?: string,
+): Promise<IntelligenceRecurringExpenses> {
+  const response = await fetch(
+    `${API_URL}/recurring${activityQuery(activityId)}`,
+    { headers: buildAuthHeaders() },
+  );
+  if (!response.ok) throw new Error(await readError(response));
+  return response.json();
+}
+
+export async function getIntelligenceRecurringSummary(
+  activityId?: string,
+): Promise<IntelligenceRecurringSummary> {
+  const response = await fetch(
+    `${API_URL}/recurring/summary${activityQuery(activityId)}`,
     { headers: buildAuthHeaders() },
   );
   if (!response.ok) throw new Error(await readError(response));

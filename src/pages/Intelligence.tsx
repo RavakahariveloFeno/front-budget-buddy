@@ -1,10 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
-import { BrainCircuit, HeartPulse, LoaderCircle, Repeat, ShieldAlert, TrendingUp } from "lucide-react";
+import {
+  BrainCircuit,
+  CalendarClock,
+  HeartPulse,
+  LoaderCircle,
+  Repeat,
+  ShieldAlert,
+  TrendingUp,
+} from "lucide-react";
 import Header from "@/components/layout/Header";
 import AnomalyDetectionPanel from "@/components/intelligence/AnomalyDetectionPanel";
 import BehaviorPanel from "@/components/intelligence/BehaviorPanel";
 import ExpenseForecastPanel from "@/components/intelligence/ExpenseForecastPanel";
 import HealthPanel from "@/components/intelligence/HealthPanel";
+import RecurringPanel from "@/components/intelligence/RecurringPanel";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getCurrentUserId } from "@/api/authApi";
@@ -13,6 +22,7 @@ import {
   getIntelligenceBehaviorSummary,
   getIntelligenceForecastSummary,
   getIntelligenceHealthSummary,
+  getIntelligenceRecurringSummary,
   getPilgoIntelligenceSettings,
 } from "@/api/intelligenceApi";
 import { useActivityFilterStore } from "@/stores/activityFilterStore";
@@ -78,10 +88,19 @@ export default function Intelligence() {
     refetchInterval: SUMMARY_REFETCH_INTERVAL_MS,
   });
 
+  const recurringSummaryQuery = useQuery({
+    queryKey: ["pilgo-intelligence", "recurring-summary", currentUserId, selectedActivityId ?? "all"],
+    queryFn: () => getIntelligenceRecurringSummary(selectedActivityId ?? undefined),
+    enabled: Boolean(currentUserId) && moduleEnabled,
+    staleTime: 15_000,
+    refetchInterval: SUMMARY_REFETCH_INTERVAL_MS,
+  });
+
   const anomalyAlertCount = anomalySummaryQuery.data?.attentionCount ?? 0;
   const forecastAlertCount = forecastSummaryQuery.data?.alertCount ?? 0;
   const behaviorAlertCount = behaviorSummaryQuery.data?.attentionCount ?? 0;
   const healthAlertCount = healthSummaryQuery.data?.attentionCount ?? 0;
+  const recurringAlertCount = recurringSummaryQuery.data?.attentionCount ?? 0;
 
   return (
     <div className="animate-fade-in">
@@ -151,6 +170,14 @@ export default function Intelligence() {
                 Santé
                 <TabBadge count={healthAlertCount} />
               </TabsTrigger>
+              <TabsTrigger
+                value="recurring"
+                className="gap-2 whitespace-nowrap px-3 py-2 data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
+              >
+                <CalendarClock size={15} />
+                Récurrentes
+                <TabBadge count={recurringAlertCount} />
+              </TabsTrigger>
             </TabsList>
 
             <TabsContent value="anomalies" className="space-y-5">
@@ -167,6 +194,10 @@ export default function Intelligence() {
 
             <TabsContent value="health" className="space-y-5">
               <HealthPanel />
+            </TabsContent>
+
+            <TabsContent value="recurring" className="space-y-5">
+              <RecurringPanel />
             </TabsContent>
           </Tabs>
         )}
