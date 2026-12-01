@@ -4,6 +4,7 @@ import {
   CalendarClock,
   HeartPulse,
   LoaderCircle,
+  PiggyBank,
   Repeat,
   ShieldAlert,
   TrendingUp,
@@ -14,6 +15,7 @@ import BehaviorPanel from "@/components/intelligence/BehaviorPanel";
 import ExpenseForecastPanel from "@/components/intelligence/ExpenseForecastPanel";
 import HealthPanel from "@/components/intelligence/HealthPanel";
 import RecurringPanel from "@/components/intelligence/RecurringPanel";
+import SavingPanel from "@/components/intelligence/SavingPanel";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getCurrentUserId } from "@/api/authApi";
@@ -23,6 +25,7 @@ import {
   getIntelligenceForecastSummary,
   getIntelligenceHealthSummary,
   getIntelligenceRecurringSummary,
+  getIntelligenceSavingSummary,
   getPilgoIntelligenceSettings,
 } from "@/api/intelligenceApi";
 import { useActivityFilterStore } from "@/stores/activityFilterStore";
@@ -96,11 +99,20 @@ export default function Intelligence() {
     refetchInterval: SUMMARY_REFETCH_INTERVAL_MS,
   });
 
+  const savingSummaryQuery = useQuery({
+    queryKey: ["pilgo-intelligence", "saving-summary", currentUserId, selectedActivityId ?? "all"],
+    queryFn: () => getIntelligenceSavingSummary(selectedActivityId ?? undefined),
+    enabled: Boolean(currentUserId) && moduleEnabled,
+    staleTime: 15_000,
+    refetchInterval: SUMMARY_REFETCH_INTERVAL_MS,
+  });
+
   const anomalyAlertCount = anomalySummaryQuery.data?.attentionCount ?? 0;
   const forecastAlertCount = forecastSummaryQuery.data?.alertCount ?? 0;
   const behaviorAlertCount = behaviorSummaryQuery.data?.attentionCount ?? 0;
   const healthAlertCount = healthSummaryQuery.data?.attentionCount ?? 0;
   const recurringAlertCount = recurringSummaryQuery.data?.attentionCount ?? 0;
+  const savingAlertCount = savingSummaryQuery.data?.attentionCount ?? 0;
 
   return (
     <div className="animate-fade-in">
@@ -178,6 +190,14 @@ export default function Intelligence() {
                 Récurrentes
                 <TabBadge count={recurringAlertCount} />
               </TabsTrigger>
+              <TabsTrigger
+                value="saving"
+                className="gap-2 whitespace-nowrap px-3 py-2 data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
+              >
+                <PiggyBank size={15} />
+                Épargne
+                <TabBadge count={savingAlertCount} />
+              </TabsTrigger>
             </TabsList>
 
             <TabsContent value="anomalies" className="space-y-5">
@@ -198,6 +218,10 @@ export default function Intelligence() {
 
             <TabsContent value="recurring" className="space-y-5">
               <RecurringPanel />
+            </TabsContent>
+
+            <TabsContent value="saving" className="space-y-5">
+              <SavingPanel />
             </TabsContent>
           </Tabs>
         )}

@@ -402,6 +402,80 @@ export interface IntelligenceRecurringSummary {
   totalMonthlyRecurring: number;
 }
 
+export type SavingTrend = "UP" | "DOWN" | "STABLE" | "IRREGULAR";
+
+export interface IntelligenceSavingMonth {
+  key: string;
+  label: string;
+  income: number;
+  expense: number;
+  margin: number;
+  savingRate: number | null;
+  cumulativeMargin: number;
+}
+
+export interface IntelligenceSavingScenario {
+  id: "PRUDENT" | "BASE" | "OPTIMISTIC";
+  label: string;
+  monthlyAmount: number;
+}
+
+export interface IntelligenceSavingObservation {
+  id: string;
+  tone: "INFO" | "POSITIVE" | "WARNING";
+  message: string;
+}
+
+export interface IntelligenceSavingCapacity {
+  enabled: boolean;
+  hasEnoughData: boolean;
+  monthsAnalysed: number;
+  analyzedExpenses: number;
+  periodStart: string | null;
+  periodEnd: string | null;
+  totalIncome: number;
+  totalExpenses: number;
+  averageMonthlyIncome: number;
+  averageMonthlyExpenses: number;
+  averageMargin: number;
+  medianMargin: number;
+  prudentMargin: number;
+  marginTrend: SavingTrend;
+  marginTrendPercent: number | null;
+  savingsRate: number | null;
+  savingsRateTrend: SavingTrend;
+  monthlyCapacity: number;
+  monthlyCapacityAfterCommitments: number;
+  annualCapacity: number;
+  prudenceBuffer: number;
+  recurringMonthlyTotal: number;
+  recurringCount: number;
+  variableMonthlyExpenses: number;
+  monthlyLoanRepayment: number;
+  unusualExpenseMonths: Array<{
+    key: string;
+    label: string;
+    amount: number;
+    deviationPercent: number;
+  }>;
+  incomeStability: number;
+  expenseStability: number;
+  marginStability: number;
+  reliability: { score: number; level: "LOW" | "MEDIUM" | "HIGH" } | null;
+  monthlySeries: IntelligenceSavingMonth[];
+  scenarios: IntelligenceSavingScenario[];
+  observations: IntelligenceSavingObservation[];
+  attentionCount: number;
+  explanation: string;
+}
+
+export interface IntelligenceSavingSummary {
+  attentionCount: number;
+  hasEnoughData: boolean;
+  monthlyCapacity: number;
+  savingsRate: number | null;
+}
+
 async function readError(response: Response): Promise<string> {
   try {
     const data = await response.json();
@@ -572,6 +646,27 @@ export async function getIntelligenceRecurringSummary(
 ): Promise<IntelligenceRecurringSummary> {
   const response = await fetch(
     `${API_URL}/recurring/summary${activityQuery(activityId)}`,
+    { headers: buildAuthHeaders() },
+  );
+  if (!response.ok) throw new Error(await readError(response));
+  return response.json();
+}
+
+export async function getIntelligenceSaving(
+  activityId?: string,
+): Promise<IntelligenceSavingCapacity> {
+  const response = await fetch(`${API_URL}/saving${activityQuery(activityId)}`, {
+    headers: buildAuthHeaders(),
+  });
+  if (!response.ok) throw new Error(await readError(response));
+  return response.json();
+}
+
+export async function getIntelligenceSavingSummary(
+  activityId?: string,
+): Promise<IntelligenceSavingSummary> {
+  const response = await fetch(
+    `${API_URL}/saving/summary${activityQuery(activityId)}`,
     { headers: buildAuthHeaders() },
   );
   if (!response.ok) throw new Error(await readError(response));
