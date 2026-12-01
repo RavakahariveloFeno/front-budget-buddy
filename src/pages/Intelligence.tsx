@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BrainCircuit, Check, AlertTriangle, Eye, LoaderCircle } from "lucide-react";
+import { useEffect, useState } from "react";
+import { BrainCircuit, Check, AlertTriangle, Eye, LoaderCircle, ChevronLeft, ChevronRight } from "lucide-react";
 import Header from "@/components/layout/Header";
 import { getCurrentUser, getCurrentUserId } from "@/api/authApi";
 import {
@@ -13,6 +14,8 @@ import { formatCurrency, formatDate } from "@/data/staticData";
 import { Button } from "@/components/ui/button";
 import { useActivityFilterStore } from "@/stores/activityFilterStore";
 import { useNavigate } from "react-router-dom";
+
+const ANOMALY_PAGE_SIZE = 10;
 
 function getLevelLabel(level: IntelligenceAnomaly["level"]): string {
   if (level === "HIGH") return "Alerte élevée";
@@ -30,6 +33,10 @@ export default function Intelligence() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const selectedActivityId = useActivityFilterStore((state) => state.selectedActivityId);
+  const [anomalyPage, setAnomalyPage] = useState(1);
+  useEffect(() => {
+    setAnomalyPage(1);
+  }, [selectedActivityId]);
   const currentUserId = getCurrentUserId();
   const settingsKey = ["pilgo-intelligence", "settings", currentUserId];
   const { data: settings, isLoading: settingsLoading } = useQuery({
@@ -42,10 +49,12 @@ export default function Intelligence() {
     "anomalies",
     currentUserId,
     selectedActivityId ?? "all",
+    anomalyPage,
+    ANOMALY_PAGE_SIZE,
   ];
   const anomaliesQuery = useQuery({
     queryKey: anomaliesKey,
-    queryFn: () => getIntelligenceAnomalies(selectedActivityId ?? undefined),
+    queryFn: () => getIntelligenceAnomalies(selectedActivityId ?? undefined, anomalyPage, ANOMALY_PAGE_SIZE),
     enabled: Boolean(settings?.enabled),
     refetchInterval: settings?.enabled ? 30_000 : false,
   });
@@ -65,7 +74,16 @@ export default function Intelligence() {
   });
 
   const items = anomaliesQuery.data?.items ?? [];
-  const newAnomalyCount = items.filter((item) => item.state === null).length;
+  const totalCount = anomaliesQuery.data?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalCount / ANOMALY_PAGE_SIZE));
+  const resultStart = totalCount === 0 ? 0 : (anomalyPage - 1) * ANOMALY_PAGE_SIZE + 1;
+  const resultEnd = Math.min(totalCount, anomalyPage * ANOMALY_PAGE_SIZE);
+
+  useEffect(() => {
+    if (anomaliesQuery.data && anomalyPage > totalPages) {
+      setAnomalyPage(totalPages);
+    }
+  }, [anomaliesQuery.data, anomalyPage, totalPages]);
 
   return (
     <div className="animate-fade-in">
@@ -129,7 +147,7 @@ export default function Intelligence() {
                   </span>{" "}
                   nouvelle(s) anomalie(s)
                 </div>
-                {newAnomalyCount > 0 && (
+                {(anomaliesQuery.data?.attentionCount ?? 0) > 0 && (
                   <Button
                     size="sm"
                     variant="outline"
@@ -269,6 +287,36 @@ export default function Intelligence() {
                     )}
                   </article>
                 ))}
+                {totalPages > 1 && (
+                  <div className="flex flex-col items-center justify-between gap-3 border-t pt-4 sm:flex-row" style={{ borderColor: "hsl(var(--border))" }}>
+                    <p className="text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
+                      {resultStart}–{resultEnd} sur {totalCount} anomalies
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={anomalyPage <= 1}
+                        onClick={() => setAnomalyPage((currentPage) => Math.max(1, currentPage - 1))}
+                      >
+                        <ChevronLeft size={14} className="mr-1" />
+                        Précédent
+                      </Button>
+                      <span className="min-w-14 text-center text-xs font-medium" style={{ color: "hsl(var(--foreground))" }}>
+                        {anomalyPage} / {totalPages}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={anomalyPage >= totalPages}
+                        onClick={() => setAnomalyPage((currentPage) => Math.min(totalPages, currentPage + 1))}
+                      >
+                        Suivant
+                        <ChevronRight size={14} className="ml-1" />
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </>

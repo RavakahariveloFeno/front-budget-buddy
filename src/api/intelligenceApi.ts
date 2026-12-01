@@ -33,6 +33,9 @@ export interface IntelligenceAnomaly {
 
 export interface IntelligenceAnomaliesResult {
   items: IntelligenceAnomaly[];
+  total: number;
+  page: number;
+  limit: number;
   attentionCount: number;
   minimumHistory: number;
 }
@@ -77,15 +80,21 @@ function activityQuery(activityId?: string): string {
 
 export async function getIntelligenceAnomalies(
   activityId?: string,
+  page = 1,
+  limit = 10,
 ): Promise<IntelligenceAnomaliesResult> {
-  const response = await fetch(
-    `${API_URL}/anomalies${activityQuery(activityId)}`,
-    { headers: buildAuthHeaders() },
-  );
+  const query = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
+  if (activityId) query.set('activityId', activityId);
+
+  const response = await fetch(API_URL + '/anomalies?' + query.toString(), {
+    headers: buildAuthHeaders(),
+  });
   if (!response.ok) throw new Error(await readError(response));
   return response.json();
 }
-
 export async function getIntelligenceAnomalySummary(
   activityId?: string,
 ): Promise<IntelligenceAnomalySummary> {
