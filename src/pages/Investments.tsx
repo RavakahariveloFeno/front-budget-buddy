@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Plus, ArrowRight, ChevronLeft, ChevronRight, Pencil, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Plus, ArrowRight, ChevronLeft, ChevronRight, Pencil, Trash2, Search } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import Header from "@/components/layout/Header";
 import { formatCurrency, formatDate } from "@/data/staticData";
@@ -33,6 +33,9 @@ export default function Investments() {
   const [tableInvestmentList, setTableInvestmentList] = useState<Investment[]>([]);
   const [investmentPage, setInvestmentPage] = useState(1);
   const [investmentTotal, setInvestmentTotal] = useState(0);
+  const [investmentSearch, setInvestmentSearch] = useState("");
+  const [debouncedInvestmentSearch, setDebouncedInvestmentSearch] = useState("");
+  const tableRequestIdRef = useRef(0);
   const [activityList, setActivityList] = useState<Activity[]>([]);
   const [formOpen, setFormOpen] = useState(false);
   const [editItem, setEditItem] = useState<Investment | null>(null);
@@ -50,14 +53,18 @@ export default function Investments() {
   };
 
   const loadTableInvestments = async () => {
+    const requestId = ++tableRequestIdRef.current;
     try {
       const remoteInvestments = await getInvestments({
         page: investmentPage,
         limit: TABLE_PAGE_SIZE,
+        search: debouncedInvestmentSearch,
       });
+      if (requestId !== tableRequestIdRef.current) return;
       setTableInvestmentList(remoteInvestments.items);
       setInvestmentTotal(remoteInvestments.total);
     } catch (error) {
+      if (requestId !== tableRequestIdRef.current) return;
       console.error("Impossible de charger les transferts pagines depuis l'API.", error);
       setTableInvestmentList([]);
       setInvestmentTotal(0);
@@ -80,8 +87,13 @@ export default function Investments() {
   }, []);
 
   useEffect(() => {
+    const timeoutId = window.setTimeout(() => setDebouncedInvestmentSearch(investmentSearch.trim()), 300);
+    return () => window.clearTimeout(timeoutId);
+  }, [investmentSearch]);
+
+  useEffect(() => {
     loadTableInvestments();
-  }, [investmentPage]);
+  }, [investmentPage, debouncedInvestmentSearch]);
 
   const activityById = useMemo(() => {
     const map = new Map<string, Activity>();
@@ -273,9 +285,29 @@ export default function Investments() {
         </div>
 
         <div className="stat-card">
-          <p className="font-display font-semibold mb-4" style={{ color: "hsl(var(--foreground))" }}>
-            Tous les transferts <span className="text-sm font-normal ml-1" style={{ color: "hsl(var(--muted-foreground))" }}>({investmentTotal})</span>
-          </p>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="font-display font-semibold" style={{ color: "hsl(var(--foreground))" }}>
+              Tous les transferts <span className="text-sm font-normal ml-1" style={{ color: "hsl(var(--muted-foreground))" }}>({investmentTotal})</span>
+            </p>
+            <div
+              className="flex min-w-0 items-center gap-2 rounded-lg border px-3 py-1.5 sm:w-64"
+              style={{ background: "hsl(var(--secondary))", borderColor: "hsl(var(--border))" }}
+            >
+              <Search size={14} style={{ color: "hsl(var(--muted-foreground))" }} />
+              <input
+                type="search"
+                value={investmentSearch}
+                onChange={(event) => {
+                  setInvestmentSearch(event.target.value);
+                  setInvestmentPage(1);
+                }}
+                placeholder="Rechercher un transfert..."
+                aria-label="Rechercher dans tous les transferts"
+                className="w-full bg-transparent text-xs outline-none placeholder:text-muted-foreground"
+                style={{ color: "hsl(var(--foreground))" }}
+              />
+            </div>
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full data-table">
               <thead>

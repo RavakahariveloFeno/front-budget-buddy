@@ -81,6 +81,7 @@ interface ExpenseQueryParams {
   activityId?: string;
   page?: number;
   limit?: number;
+  search?: string;
 }
 
 function toIsoDate(date: string): string {
@@ -224,6 +225,9 @@ export async function getExpenses(params?: ExpenseQueryParams): Promise<Expense[
   }
   if (params?.limit) {
     query.set("limit", String(params.limit));
+  }
+  if (params?.search?.trim()) {
+    query.set("search", params.search.trim());
   }
   const url = `${EXPENSE_API_URL}/user/${encodeURIComponent(userId)}${query.toString() ? `?${query.toString()}` : ""}`;
 

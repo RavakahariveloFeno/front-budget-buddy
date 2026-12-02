@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Plus, TrendingDown, Pencil, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Plus, TrendingDown, Pencil, Trash2, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
 import Header from "@/components/layout/Header";
 import { formatCurrency, formatDate } from "@/data/staticData";
@@ -50,6 +50,9 @@ export default function Expenses() {
   const [expenseList, setExpenseList] = useState<Expense[]>([]);
   const [expensePage, setExpensePage] = useState(1);
   const [expenseTotal, setExpenseTotal] = useState(0);
+  const [expenseSearch, setExpenseSearch] = useState("");
+  const [debouncedExpenseSearch, setDebouncedExpenseSearch] = useState("");
+  const expenseRequestIdRef = useRef(0);
   const [activityList, setActivityList] = useState<Activity[]>([]);
   const [categoryList, setCategoryList] = useState<Category[]>([]);
   const [expenseStats, setExpenseStats] = useState<ExpenseStatistics>(EMPTY_EXPENSE_STATS);
@@ -81,15 +84,19 @@ export default function Expenses() {
   );
 
   const loadExpenses = async () => {
+    const requestId = ++expenseRequestIdRef.current;
     try {
       const remoteExpenses = await getExpenses({
         activityId: selectedActivityId ?? undefined,
         page: expensePage,
         limit: TABLE_PAGE_SIZE,
+        search: debouncedExpenseSearch,
       });
+      if (requestId !== expenseRequestIdRef.current) return;
       setExpenseList(remoteExpenses.items);
       setExpenseTotal(remoteExpenses.total);
     } catch (error) {
+      if (requestId !== expenseRequestIdRef.current) return;
       console.error("Impossible de charger les sorties depuis l'API.", error);
       setExpenseList([]);
       setExpenseTotal(0);
@@ -166,8 +173,13 @@ export default function Expenses() {
   }, [selectedActivityId]);
 
   useEffect(() => {
+    const timeoutId = window.setTimeout(() => setDebouncedExpenseSearch(expenseSearch.trim()), 300);
+    return () => window.clearTimeout(timeoutId);
+  }, [expenseSearch]);
+
+  useEffect(() => {
     loadExpenses();
-  }, [selectedActivityId, expensePage]);
+  }, [selectedActivityId, expensePage, debouncedExpenseSearch]);
 
   const maxCatLabel = expenseStats.topCategory
     ? `${expenseStats.topCategory.icon ? `${expenseStats.topCategory.icon} ` : ""}${expenseStats.topCategory.name}`
@@ -455,23 +467,43 @@ export default function Expenses() {
 
           <div className="lg:col-span-2 relative">
             <div className="stat-card lg:absolute lg:inset-0 flex flex-col">
-              <div className="flex items-center justify-between mb-4">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <p className="font-display font-semibold" style={{ color: "hsl(var(--foreground))" }}>
                   Toutes les sorties{" "}
                   <span className="text-sm font-normal ml-1" style={{ color: "hsl(var(--muted-foreground))" }}>
                     ({expenseTotal})
                   </span>
                 </p>
-                <button
-                  onClick={() => {
-                    setEditItem(null);
-                    setFormOpen(true);
-                  }}
-                  className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium"
-                  style={{ background: "var(--gradient-danger)", color: "hsl(var(--destructive-foreground))" }}
-                >
-                  <Plus size={13} /> Ajouter
-                </button>
+                <div className="flex min-w-0 items-center gap-2">
+                  <div
+                    className="flex min-w-0 items-center gap-2 rounded-lg border px-3 py-1.5 sm:w-64"
+                    style={{ background: "hsl(var(--secondary))", borderColor: "hsl(var(--border))" }}
+                  >
+                    <Search size={14} style={{ color: "hsl(var(--muted-foreground))" }} />
+                    <input
+                      type="search"
+                      value={expenseSearch}
+                      onChange={(event) => {
+                        setExpenseSearch(event.target.value);
+                        setExpensePage(1);
+                      }}
+                      placeholder="Rechercher une sortie..."
+                      aria-label="Rechercher dans toutes les sorties"
+                      className="w-full bg-transparent text-xs outline-none placeholder:text-muted-foreground"
+                      style={{ color: "hsl(var(--foreground))" }}
+                    />
+                  </div>
+                  <button
+                    onClick={() => {
+                      setEditItem(null);
+                      setFormOpen(true);
+                    }}
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium"
+                    style={{ background: "var(--gradient-danger)", color: "hsl(var(--destructive-foreground))" }}
+                  >
+                    <Plus size={13} /> Ajouter
+                  </button>
+                </div>
               </div>
               <div
                 className="overflow-x-auto overflow-y-auto flex-1 min-h-0 max-h-[60vh] lg:max-h-none"
