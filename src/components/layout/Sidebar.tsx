@@ -164,7 +164,7 @@ export default function Sidebar({
 
   const canViewIntelligence =
     Boolean(intelligenceSettings?.enabled) &&
-    (!isManagedProfile || (managedProfile?.menuAccess ?? []).includes("expenses"));
+    (!isManagedProfile || (managedProfile?.menuAccess ?? []).includes("intelligence"));
 
   const visibleNavItems = useMemo(() => {
     const baseItems = [...navItems, ...(isSuperAdminUser ? [superAdminNavItem] : [])];

@@ -9,6 +9,7 @@ export type MenuAccessKey =
   | "budgets"
   | "loans"
   | "investments"
+  | "intelligence"
   | "settings";
 
 export const MENU_ACCESS_ITEMS: Array<{ key: MenuAccessKey; label: string; path: string }> = [
@@ -22,6 +23,7 @@ export const MENU_ACCESS_ITEMS: Array<{ key: MenuAccessKey; label: string; path:
   { key: "budgets", label: "Budgets", path: "/budgets" },
   { key: "loans", label: "Prêts", path: "/loans" },
   { key: "investments", label: "Investissements", path: "/investments" },
+  { key: "intelligence", label: "Pilgo Intelligence", path: "/intelligence" },
   { key: "settings", label: "Paramètres", path: "/settings" },
 ];
 
