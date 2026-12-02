@@ -239,8 +239,8 @@ export default function RecurringPanel() {
         explanation={recurring.explanation}
         observedMonths={recurring.monthsAnalysed}
         minimumMonths={2}
-        progressDetail={`${recurring.monthsAnalysed} / 2 mois minimum`}
-        footer="Au moins deux mois d’historique et un volume suffisant de dépenses sont nécessaires pour éviter les fausses récurrences."
+        progressDetail={`${recurring.monthsAnalysed} / 2 mois minimum · ${recurring.analyzedExpenses} / 10 dépenses minimum`}
+        footer="Au moins deux mois d’historique et 10 dépenses sont nécessaires pour éviter les fausses récurrences."
       />
     );
   }

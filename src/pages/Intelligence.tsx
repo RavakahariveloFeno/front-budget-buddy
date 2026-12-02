@@ -6,10 +6,13 @@ import {
   LoaderCircle,
   PiggyBank,
   Repeat,
+  Scale,
   ShieldAlert,
   SlidersHorizontal,
   TrendingUp,
 } from "lucide-react";
+import ComparativePanel from "@/components/intelligence/comparative/ComparativePanel";
+import { useComparativeNotifications } from "@/hooks/useComparativeNotifications";
 import Header from "@/components/layout/Header";
 import AnomalyDetectionPanel from "@/components/intelligence/AnomalyDetectionPanel";
 import BehaviorPanel from "@/components/intelligence/BehaviorPanel";
@@ -33,7 +36,7 @@ import {
 import { useActivityFilterStore } from "@/stores/activityFilterStore";
 import { useNavigate } from "react-router-dom";
 
-const SUMMARY_REFETCH_INTERVAL_MS = 60_000;
+const SUMMARY_REFETCH_INTERVAL_MS = 120_000;
 
 function TabBadge({ count }: { count: number }) {
   if (count <= 0) return null;
@@ -76,7 +79,7 @@ export default function Intelligence() {
     queryFn: () =>
       getIntelligenceAnomalySummary(selectedActivityId ?? undefined),
     enabled: Boolean(currentUserId) && moduleEnabled,
-    staleTime: 15_000,
+    staleTime: 30_000,
     refetchInterval: SUMMARY_REFETCH_INTERVAL_MS,
   });
 
@@ -90,7 +93,7 @@ export default function Intelligence() {
     queryFn: () =>
       getIntelligenceForecastSummary(selectedActivityId ?? undefined),
     enabled: Boolean(currentUserId) && moduleEnabled,
-    staleTime: 15_000,
+    staleTime: 30_000,
     refetchInterval: SUMMARY_REFETCH_INTERVAL_MS,
   });
 
@@ -104,7 +107,7 @@ export default function Intelligence() {
     queryFn: () =>
       getIntelligenceBehaviorSummary(selectedActivityId ?? undefined),
     enabled: Boolean(currentUserId) && moduleEnabled,
-    staleTime: 15_000,
+    staleTime: 30_000,
     refetchInterval: SUMMARY_REFETCH_INTERVAL_MS,
   });
 
@@ -118,7 +121,7 @@ export default function Intelligence() {
     queryFn: () =>
       getIntelligenceHealthSummary(selectedActivityId ?? undefined),
     enabled: Boolean(currentUserId) && moduleEnabled,
-    staleTime: 15_000,
+    staleTime: 30_000,
     refetchInterval: SUMMARY_REFETCH_INTERVAL_MS,
   });
 
@@ -132,7 +135,7 @@ export default function Intelligence() {
     queryFn: () =>
       getIntelligenceRecurringSummary(selectedActivityId ?? undefined),
     enabled: Boolean(currentUserId) && moduleEnabled,
-    staleTime: 15_000,
+    staleTime: 30_000,
     refetchInterval: SUMMARY_REFETCH_INTERVAL_MS,
   });
 
@@ -146,7 +149,7 @@ export default function Intelligence() {
     queryFn: () =>
       getIntelligenceSavingSummary(selectedActivityId ?? undefined),
     enabled: Boolean(currentUserId) && moduleEnabled,
-    staleTime: 15_000,
+    staleTime: 30_000,
     refetchInterval: SUMMARY_REFETCH_INTERVAL_MS,
   });
 
@@ -156,6 +159,7 @@ export default function Intelligence() {
   const healthAlertCount = healthSummaryQuery.data?.attentionCount ?? 0;
   const recurringAlertCount = recurringSummaryQuery.data?.attentionCount ?? 0;
   const savingAlertCount = savingSummaryQuery.data?.attentionCount ?? 0;
+  const comparativeNotifications = useComparativeNotifications(moduleEnabled);
 
   return (
     <div className="animate-fade-in">
@@ -263,7 +267,16 @@ export default function Intelligence() {
               >
                 <SlidersHorizontal size={15} />
                 Simulation
-              </TabsTrigger>{" "}
+              </TabsTrigger>
+              <TabsTrigger
+                value="comparative"
+                className="gap-2 whitespace-nowrap px-3 py-2 data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
+                title="Intelligence comparative et rentabilité des activités"
+              >
+                <Scale size={15} />
+                Comparatif des activités
+                <TabBadge count={comparativeNotifications.unreadCount} />
+              </TabsTrigger>
             </TabsList>
 
             <TabsContent value="anomalies" className="space-y-5">
@@ -291,6 +304,12 @@ export default function Intelligence() {
             </TabsContent>
             <TabsContent value="simulation" className="space-y-5">
               <BudgetSimulationPanel />
+            </TabsContent>
+            <TabsContent value="comparative" className="space-y-5">
+              <ComparativePanel
+                unreadIds={comparativeNotifications.unreadIds}
+                onAlertsViewed={comparativeNotifications.markAsRead}
+              />
             </TabsContent>
           </Tabs>
         )}

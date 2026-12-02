@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   Bar,
   BarChart,
@@ -84,6 +89,24 @@ function MoneyField({
   onChange: (value: number) => void;
   hint?: string;
 }) {
+  // Saisie conservée en texte brut : on peut effacer le champ ou taper « - »
+  // sans que la valeur soit immédiatement remplacée par 0.
+  const [text, setText] = useState(() =>
+    Number.isFinite(value) ? String(value) : "0",
+  );
+  useEffect(() => {
+    setText((current) => {
+      const parsed = Number(current.replace(",", "."));
+      if (current.trim() !== "" && current !== "-" && parsed === value) {
+        return current;
+      }
+      if ((current.trim() === "" || current === "-") && value === 0) {
+        return current;
+      }
+      return Number.isFinite(value) ? String(value) : "0";
+    });
+  }, [value]);
+
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id} className="text-xs">
@@ -91,10 +114,16 @@ function MoneyField({
       </Label>
       <Input
         id={id}
-        type="number"
-        step="100"
-        value={Number.isFinite(value) ? value : 0}
-        onChange={(event) => onChange(Number(event.target.value) || 0)}
+        type="text"
+        inputMode="decimal"
+        value={text}
+        onChange={(event) => {
+          const raw = event.target.value;
+          if (!/^-?\d*([.,]\d*)?$/.test(raw.replace(/\s/g, ""))) return;
+          setText(raw);
+          const parsed = Number(raw.replace(/\s/g, "").replace(",", "."));
+          onChange(Number.isFinite(parsed) ? parsed : 0);
+        }}
       />
       {hint ? (
         <p className="text-[11px] text-muted-foreground">{hint}</p>
@@ -261,6 +290,8 @@ export default function BudgetSimulationPanel() {
       ),
     enabled: Boolean(userId) && Boolean(snapshot.data),
     staleTime: 5_000,
+    // Garde le résultat précédent affiché pendant le recalcul (pas de clignotement).
+    placeholderData: keepPreviousData,
   });
 
   const save = useMutation({
@@ -719,7 +750,11 @@ export default function BudgetSimulationPanel() {
 
           {preview.isError ? (
             <PanelError
-              message="Impossible de calculer cette projection."
+              message={
+                preview.error instanceof Error && preview.error.message
+                  ? preview.error.message
+                  : "Impossible de calculer cette projection."
+              }
               onRetry={() => void preview.refetch()}
             />
           ) : null}
@@ -896,12 +931,24 @@ export default function BudgetSimulationPanel() {
                     </li>
                   ))}
                 </ul>
-                {result.remainingAfterSavings < 0 ? (
+                {debouncedConfiguration.monthlySavingsAllocation !== null &&
+                debouncedConfiguration.monthlySavingsAllocation >
+                  result.monthlySavingsAllocation + 0.5 ? (
                   <p className="mt-3 flex gap-2 rounded-lg bg-warning/10 p-3 text-xs text-warning">
                     <AlertTriangle size={14} className="shrink-0" />
-                    L’allocation choisie dépasse la marge simulée de{" "}
-                    {formatCurrency(Math.abs(result.remainingAfterSavings))} par
-                    mois en moyenne.
+                    L’allocation choisie (
+                    {formatCurrency(debouncedConfiguration.monthlySavingsAllocation)}
+                    ) dépasse ce que la marge permet : seulement{" "}
+                    {formatCurrency(result.monthlySavingsAllocation)} par mois
+                    peuvent être épargnés en moyenne.
+                  </p>
+                ) : null}
+                {result.monthlyMargin < 0 ? (
+                  <p className="mt-3 flex gap-2 rounded-lg bg-destructive/10 p-3 text-xs text-destructive">
+                    <AlertTriangle size={14} className="shrink-0" />
+                    La marge simulée est négative de{" "}
+                    {formatCurrency(Math.abs(result.monthlyMargin))} par mois en
+                    moyenne : aucune épargne n’est possible dans ce scénario.
                   </p>
                 ) : null}
               </div>

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Bar,
   CartesianGrid,
+  Cell,
   ComposedChart,
   ResponsiveContainer,
   Tooltip,
@@ -19,9 +20,16 @@ import {
 import { getCurrentUserId } from "@/api/authApi";
 import {
   getIntelligenceForecast,
+  type ForecastMethod,
   type ForecastReliabilityLevel,
   type ForecastTrend,
 } from "@/api/intelligenceApi";
+
+const METHOD_LABEL: Record<ForecastMethod, string> = {
+  AVERAGE: "Moyenne historique",
+  WEIGHTED_MOVING_AVERAGE: "Moyenne mobile pondérée",
+  WMA_WITH_REGRESSION: "Moyenne pondérée + régression",
+};
 import { formatCurrency } from "@/data/staticData";
 import { useActivityFilterStore } from "@/stores/activityFilterStore";
 import {
@@ -149,6 +157,7 @@ export default function ExpenseForecastPanel() {
     label: point.partial ? `${point.label} (en cours)` : point.label,
     actual: point.actual,
     forecast: point.forecast,
+    partial: point.partial,
   }));
 
   return (
@@ -326,7 +335,7 @@ export default function ExpenseForecastPanel() {
           <p className="font-display font-semibold" style={{ color: "hsl(var(--foreground))" }}>
             Dépenses réelles et prévision
           </p>
-          <span className="badge-info">Moyenne mobile pondérée</span>
+          <span className="badge-info">{METHOD_LABEL[forecast.method] ?? "Moyenne mobile pondérée"}</span>
         </div>
         <ResponsiveContainer width="100%" height={280}>
           <ComposedChart data={chartData}>
@@ -350,12 +359,22 @@ export default function ExpenseForecastPanel() {
               cursor={{ fill: "hsl(224,22%,18%,0.35)" }}
               formatter={(value: number) => formatCurrency(value)}
             />
-            <Bar dataKey="actual" name="Réel" radius={[6, 6, 0, 0]} fill="hsl(158,64%,52%)" maxBarSize={44} />
+            <Bar dataKey="actual" name="Réel" radius={[6, 6, 0, 0]} fill="hsl(158,64%,52%)" maxBarSize={44}>
+              {chartData.map((point) => (
+                <Cell
+                  key={point.label}
+                  fill={point.partial ? "hsl(158,64%,52%,0.35)" : "hsl(158,64%,52%)"}
+                  stroke={point.partial ? "hsl(158,64%,52%)" : undefined}
+                  strokeDasharray={point.partial ? "4 3" : undefined}
+                />
+              ))}
+            </Bar>
             <Bar dataKey="forecast" name="Prévision" radius={[6, 6, 0, 0]} fill="hsl(38,92%,55%)" maxBarSize={44} />
           </ComposedChart>
         </ResponsiveContainer>
         <p className="mt-3 text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
-          La barre orange correspond au mois à venir. Le mois en cours est affiché pour information et n’entre pas dans le calcul.
+          La barre orange correspond au mois à venir. Le mois en cours (barre claire en pointillés) est incomplet : il est
+          affiché pour information et n’entre pas dans le calcul.
         </p>
       </div>
 
@@ -428,6 +447,7 @@ export default function ExpenseForecastPanel() {
             {forecast.explanation}
           </p>
           <ul className="text-xs space-y-1.5" style={{ color: "hsl(var(--muted-foreground))" }}>
+            <li>• Méthode retenue : {METHOD_LABEL[forecast.method] ?? forecast.method}.</li>
             <li>• Moyenne mobile pondérée : {forecast.weightedWindowMonths} derniers mois, poids croissants.</li>
             <li>
               • Régression linéaire :{" "}
@@ -435,7 +455,7 @@ export default function ExpenseForecastPanel() {
                 ? "non retenue (tendance trop irrégulière)"
                 : `R² = ${forecast.regressionRSquared.toLocaleString("fr-FR")}`}
             </li>
-            <li>• Tendance : {trend.label.toLowerCase()} ({formatPercent(forecast.trendChangePercent)} par mois).</li>
+            <li>• Tendance historique : {trend.label.toLowerCase()} ({formatPercent(forecast.trendChangePercent)} par mois).</li>
             <li>• Calcul effectué côté serveur à partir de vos dépenses enregistrées uniquement.</li>
           </ul>
         </div>

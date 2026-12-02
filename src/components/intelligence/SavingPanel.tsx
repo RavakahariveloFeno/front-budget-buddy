@@ -120,8 +120,9 @@ function monthsToReach(target: number, monthly: number): number | null {
 }
 
 function formatTargetDate(months: number): string {
-  const date = new Date();
-  date.setMonth(date.getMonth() + months);
+  // 1er du mois cible : évite le débordement de setMonth (31 janv. + 1 mois → mars).
+  const now = new Date();
+  const date = new Date(now.getFullYear(), now.getMonth() + months, 1);
   return date.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
 }
 
@@ -388,10 +389,10 @@ export default function SavingPanel() {
               formatter={(value: number) => formatCurrency(value)}
             />
             <ReferenceLine
-              y={capacity}
+              y={saving.monthlyCapacity}
               stroke="hsl(38,92%,55%)"
               strokeDasharray="4 4"
-              label={{ value: "Capacité estimée", fill: "hsl(38,92%,55%)", fontSize: 10, position: "insideTopRight" }}
+              label={{ value: "Marge prudente (avant prêts)", fill: "hsl(38,92%,55%)", fontSize: 10, position: "insideTopRight" }}
             />
             <Bar dataKey="margin" name="Marge du mois" radius={[4, 4, 0, 0]} maxBarSize={36}>
               {saving.monthlySeries.map((month) => (
