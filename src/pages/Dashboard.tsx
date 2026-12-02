@@ -796,6 +796,8 @@ export default function Dashboard() {
                 </Pie>
                 <Tooltip
                   {...CustomTooltipStyle}
+                  labelStyle={{ color: "hsl(158, 64%, 52%)" }}
+                  itemStyle={{ color: "hsl(263, 70%, 75%)" }}
                   formatter={(value: number) => formatCurrency(value)}
                 />
               </PieChart>

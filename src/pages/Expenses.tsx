@@ -444,7 +444,12 @@ export default function Expenses() {
                     <Cell key={index} fill={entry.color || "#8b5cf6"} />
                   ))}
                 </Pie>
-                <Tooltip {...CustomTooltipStyle} formatter={(value: number) => formatCurrency(value)} />
+                <Tooltip
+                  {...CustomTooltipStyle}
+                  labelStyle={{ color: "hsl(158, 64%, 52%)" }}
+                  itemStyle={{ color: "hsl(263, 70%, 75%)" }}
+                  formatter={(value: number) => formatCurrency(value)}
+                />
               </PieChart>
             </ResponsiveContainer>
             <div className="space-y-1.5 mt-1">
