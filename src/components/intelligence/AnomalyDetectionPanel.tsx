@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { AlertTriangle, Check, ChevronLeft, ChevronRight, Eye, LoaderCircle } from "lucide-react";
 import { getCurrentUserId } from "@/api/authApi";
@@ -10,9 +10,11 @@ import {
 } from "@/api/intelligenceApi";
 import { formatCurrency, formatDate } from "@/data/staticData";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/hooks/use-toast";
 import { useActivityFilterStore } from "@/stores/activityFilterStore";
 
 const ANOMALY_PAGE_SIZE = 10;
+const ANOMALY_REFETCH_INTERVAL_MS = 120_000;
 
 function getLevelLabel(level: IntelligenceAnomaly["level"]): string {
   if (level === "HIGH") return "Alerte élevée";
@@ -49,23 +51,37 @@ export default function AnomalyDetectionPanel() {
     queryKey: anomaliesKey,
     queryFn: () => getIntelligenceAnomalies(selectedActivityId ?? undefined, anomalyPage, ANOMALY_PAGE_SIZE),
     enabled: Boolean(currentUserId),
-    refetchInterval: 30_000,
+    placeholderData: keepPreviousData,
+    refetchInterval: ANOMALY_REFETCH_INTERVAL_MS,
   });
+
+  // Seules les requêtes liées aux anomalies (liste, badge de l'onglet, badge du
+  // menu) sont rafraîchies : les autres analyses ne dépendent pas de cet état.
+  const refreshAnomalyQueries = () => {
+    void queryClient.invalidateQueries({ queryKey: ["pilgo-intelligence", "anomalies"] });
+    void queryClient.invalidateQueries({ queryKey: ["pilgo-intelligence", "summary"] });
+  };
+  const notifyError = (error: unknown) => {
+    toast({
+      title: "Action impossible",
+      description: error instanceof Error ? error.message : "Réessayez dans un instant.",
+      variant: "destructive",
+    });
+  };
 
   const stateMutation = useMutation({
     mutationFn: ({ expenseId, status }: { expenseId: string; status: "SEEN" | "RESOLVED" }) =>
       updateIntelligenceAnomalyState(expenseId, status),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["pilgo-intelligence"] });
-    },
+    onSuccess: refreshAnomalyQueries,
+    onError: notifyError,
   });
 
   const markAllSeenMutation = useMutation({
     mutationFn: () => markAllIntelligenceAnomaliesAsSeen(selectedActivityId ?? undefined),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["pilgo-intelligence"] });
-    },
+    onSuccess: refreshAnomalyQueries,
+    onError: notifyError,
   });
+  const pendingExpenseId = stateMutation.isPending ? stateMutation.variables?.expenseId : undefined;
 
   const items = anomaliesQuery.data?.items ?? [];
   const totalCount = anomaliesQuery.data?.total ?? 0;
@@ -97,7 +113,7 @@ export default function AnomalyDetectionPanel() {
               Dépenses anormales
             </p>
             <p className="text-xs mt-1" style={{ color: "hsl(var(--muted-foreground))" }}>
-              Les montants sont comparés aux dépenses antérieures de leur catégorie, ou à l’historique global si la catégorie manque de données.
+              Chaque dépense est comparée à l’historique de sa catégorie (24 derniers mois) ; une alerte exige au moins 1,5× l’habitude médiane. Les achats de stock générés par les ventes sont exclus.
             </p>
           </div>
         </div>
@@ -145,7 +161,8 @@ export default function AnomalyDetectionPanel() {
             Aucune anomalie détectée
           </p>
           <p className="text-sm mt-1" style={{ color: "hsl(var(--muted-foreground))" }}>
-            Il faut au moins {anomaliesQuery.data?.minimumHistory ?? 5} dépenses antérieures pour établir une comparaison fiable.
+            Vos dépenses restent conformes à vos habitudes. Une catégorie doit compter au moins{" "}
+            {anomaliesQuery.data?.minimumHistory ?? 5} dépenses antérieures pour être analysée.
           </p>
         </div>
       ) : (
@@ -227,20 +244,20 @@ export default function AnomalyDetectionPanel() {
                     <Button
                       size="sm"
                       variant="outline"
-                      disabled={stateMutation.isPending}
+                      disabled={pendingExpenseId !== undefined || markAllSeenMutation.isPending}
                       onClick={() => stateMutation.mutate({ expenseId: anomaly.expenseId, status: "SEEN" })}
                     >
-                      <Eye size={14} className="mr-2" />
+                      {pendingExpenseId === anomaly.expenseId ? <LoaderCircle size={14} className="mr-2 animate-spin" /> : <Eye size={14} className="mr-2" />}
                       Marquer comme consultée
                     </Button>
                   ) : (
                     <Button
                       size="sm"
                       variant="outline"
-                      disabled={stateMutation.isPending}
+                      disabled={pendingExpenseId !== undefined || markAllSeenMutation.isPending}
                       onClick={() => stateMutation.mutate({ expenseId: anomaly.expenseId, status: "RESOLVED" })}
                     >
-                      <Check size={14} className="mr-2" />
+                      {pendingExpenseId === anomaly.expenseId ? <LoaderCircle size={14} className="mr-2 animate-spin" /> : <Check size={14} className="mr-2" />}
                       Marquer comme traitée
                     </Button>
                   )}

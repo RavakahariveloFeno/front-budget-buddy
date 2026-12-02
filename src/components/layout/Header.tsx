@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Bell, Briefcase, CalendarClock, LogOut, Menu, Search, Users } from "lucide-react";
+import { AlertTriangle, Bell, Briefcase, CalendarClock, LogOut, Menu, Users } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { clearSessionToken, getCurrentUser, getSuperAdminActingUserId, isSuperAdmin, setSuperAdminActingUserId } from "@/api/authApi";
 import { useQuery } from "@tanstack/react-query";
@@ -324,12 +324,8 @@ export default function Header({ title, subtitle }: HeaderProps) {
   const location = useLocation();
   const { toggle: toggleMobileMenu } = useMobileMenu();
   const { selectedActivityId, setSelectedActivityId, clearSelectedActivityId } = useActivityFilterStore();
-  const searchRef = useRef<HTMLInputElement>(null);
-  const wrapperRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const notificationMenuRef = useRef<HTMLDivElement>(null);
-  const [query, setQuery] = useState("");
-  const [open, setOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
@@ -337,7 +333,6 @@ export default function Header({ title, subtitle }: HeaderProps) {
   const [readNotificationIds, setReadNotificationIds] = useState<string[]>([]);
   const readNotificationIdsRef = useRef<string[]>([]);
   const seenNotificationMapRef = useRef<Record<string, number>>({});
-  const [activeIndex, setActiveIndex] = useState(0);
   const currentUser = getCurrentUser();
   const currentUserId = currentUser?.id ?? null;
   const isManagedProfile = Boolean(currentUser?.profileId);
@@ -410,35 +405,6 @@ export default function Header({ title, subtitle }: HeaderProps) {
     }
   }, [shouldShowAllActivitiesOption, selectedActivityId, visibleActivities, setSelectedActivityId]);
 
-  const searchItems = useMemo(
-    () => [
-      { to: "/", title: "Tableau de bord", subtitle: "Vue globale", keywords: ["dashboard", "accueil"] },
-      { to: "/activities", title: "Activites", subtitle: "Activités financières", keywords: ["activity", "business", "salaire"] },
-      { to: "/modules", title: "Modules", subtitle: "Affectation des modules", keywords: ["module", "assignation", "activite"] },
-      { to: "/incomes", title: "Entrées", subtitle: "Transactions entrantes", keywords: ["income", "salaire", "entree"] },
-      { to: "/expenses", title: "Sorties", subtitle: "Transactions sortantes", keywords: ["expense", "sortie", "achat"] },
-      { to: "/categories", title: "Categories", subtitle: "Classement des sorties", keywords: ["category", "tag"] },
-      { to: "/budgets", title: "Budgets", subtitle: "Objectifs et limites", keywords: ["budget", "plafond"] },
-      { to: "/loans", title: "Prets", subtitle: "Emprunts et remboursements", keywords: ["loan", "credit"] },
-      { to: "/investments", title: "Investissements", subtitle: "Transferts entre activites", keywords: ["investment", "transfert"] },
-      { to: "/settings", title: "Parametres", subtitle: "Preferences et compte", keywords: ["settings", "parametre", "configuration"] },
-      ...(superAdmin ? [{ to: "/superadmin", title: "Superadmin", subtitle: "Gestion utilisateurs", keywords: ["admin", "superadmin", "utilisateur"] }] : []),
-    ],
-    [superAdmin],
-  );
-
-  const filteredItems = useMemo(() => {
-    const value = query.trim().toLowerCase();
-    if (!value) {
-      return searchItems;
-    }
-
-    return searchItems.filter((item) => {
-      const haystack = `${item.title} ${item.subtitle} ${item.keywords.join(" ")}`.toLowerCase();
-      return haystack.includes(value);
-    });
-  }, [query, searchItems]);
-
   const unreadNotifications = useMemo(
     () => notifications.filter((item) => !readNotificationIds.includes(item.id)),
     [notifications, readNotificationIds],
@@ -446,14 +412,7 @@ export default function Header({ title, subtitle }: HeaderProps) {
   const hasUnreadNotifications = unreadNotifications.length > 0;
 
   useEffect(() => {
-    setActiveIndex(0);
-  }, [query]);
-
-  useEffect(() => {
     const onClickOutside = (event: MouseEvent) => {
-      if (wrapperRef.current && !wrapperRef.current.contains(event.target as Node)) {
-        setOpen(false);
-      }
       if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
         setUserMenuOpen(false);
       }
@@ -462,19 +421,9 @@ export default function Header({ title, subtitle }: HeaderProps) {
       }
     };
 
-    const onShortcut = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        searchRef.current?.focus();
-        setOpen(true);
-      }
-    };
-
     window.addEventListener("mousedown", onClickOutside);
-    window.addEventListener("keydown", onShortcut);
     return () => {
       window.removeEventListener("mousedown", onClickOutside);
-      window.removeEventListener("keydown", onShortcut);
     };
   }, []);
 
@@ -678,12 +627,6 @@ export default function Header({ title, subtitle }: HeaderProps) {
     markNotificationsAsRead(notifications.map((item) => item.id));
   }, [notificationOpen, notifications, markNotificationsAsRead]);
 
-  const goTo = (path: string) => {
-    navigate(path);
-    setOpen(false);
-    setQuery("");
-  };
-
   const handleLogout = () => {
     clearSessionToken();
     clearSelectedActivityId();
@@ -695,42 +638,6 @@ export default function Header({ title, subtitle }: HeaderProps) {
     markNotificationsAsRead(notifications.map((item) => item.id));
     setNotificationOpen(false);
     navigate(to);
-  };
-
-  const onSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (!open) {
-      return;
-    }
-
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      if (filteredItems.length > 0) {
-        setActiveIndex((prev) => (prev + 1) % filteredItems.length);
-      }
-      return;
-    }
-
-    if (event.key === "ArrowUp") {
-      event.preventDefault();
-      if (filteredItems.length > 0) {
-        setActiveIndex((prev) => (prev - 1 + filteredItems.length) % filteredItems.length);
-      }
-      return;
-    }
-
-    if (event.key === "Enter") {
-      event.preventDefault();
-      const target = filteredItems[activeIndex];
-      if (target) {
-        goTo(target.to);
-      }
-      return;
-    }
-
-    if (event.key === "Escape") {
-      setOpen(false);
-      searchRef.current?.blur();
-    }
   };
 
   return (
@@ -754,66 +661,6 @@ export default function Header({ title, subtitle }: HeaderProps) {
         </div>
       </div>
       <div className="flex items-center gap-3 flex-wrap justify-end">
-        <div ref={wrapperRef} className="relative">
-          <div
-            className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm border w-[140px] sm:w-[260px]"
-            style={{
-              background: "hsl(var(--secondary))",
-              color: "hsl(var(--muted-foreground))",
-              borderColor: "hsl(var(--border))",
-            }}
-          >
-            <Search size={14} />
-            <input
-              ref={searchRef}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              onFocus={() => setOpen(true)}
-              onKeyDown={onSearchKeyDown}
-              placeholder="Rechercher..."
-              className="w-full bg-transparent outline-none text-sm"
-              style={{ color: "hsl(var(--foreground))" }}
-            />
-            <span className="hidden sm:inline text-[10px] px-1.5 py-0.5 rounded border" style={{ borderColor: "hsl(var(--border))" }}>
-              Ctrl+K
-            </span>
-          </div>
-          {open && (
-            <div
-              className="absolute right-0 mt-2 w-[280px] sm:w-[360px] rounded-lg border overflow-hidden z-30"
-              style={{ background: "hsl(var(--popover))", borderColor: "hsl(var(--border))" }}
-            >
-              {filteredItems.length === 0 ? (
-                <div className="px-3 py-2 text-sm" style={{ color: "hsl(var(--muted-foreground))" }}>
-                  Aucun resultat
-                </div>
-              ) : (
-                filteredItems.slice(0, 8).map((item, index) => {
-                  const isActive = index === activeIndex;
-                  const isCurrent = location.pathname === item.to;
-                  return (
-                    <button
-                      key={item.to}
-                      onMouseEnter={() => setActiveIndex(index)}
-                      onClick={() => goTo(item.to)}
-                      className="w-full text-left px-3 py-2 border-b last:border-b-0 transition-colors"
-                      style={{
-                        borderColor: "hsl(var(--border) / 0.5)",
-                        background: isActive ? "hsl(var(--secondary))" : "transparent",
-                      }}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-sm font-medium" style={{ color: "hsl(var(--foreground))" }}>{item.title}</p>
-                        {isCurrent && <span className="text-[10px] badge-income">Ouvert</span>}
-                      </div>
-                      <p className="text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>{item.subtitle}</p>
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          )}
-        </div>
         <Select
           value={selectedActivityId ?? ALL_ACTIVITIES_VALUE}
           onValueChange={(value) => {

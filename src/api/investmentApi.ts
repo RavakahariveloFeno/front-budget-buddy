@@ -24,6 +24,7 @@ interface InvestmentQueryParams {
   userId?: string;
   page?: number;
   limit?: number;
+  search?: string;
 }
 
 function toIsoDate(date: string): string {
@@ -75,6 +76,9 @@ export async function getInvestments(params?: InvestmentQueryParams): Promise<In
   }
   if (params?.limit) {
     query.set("limit", String(params.limit));
+  }
+  if (params?.search?.trim()) {
+    query.set("search", params.search.trim());
   }
 
   const response = await fetch(`${INVESTMENT_API_URL}/user/${encodeURIComponent(userId)}${query.toString() ? `?${query.toString()}` : ""}`, {

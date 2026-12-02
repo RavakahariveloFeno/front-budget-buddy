@@ -314,13 +314,14 @@ export interface IntelligenceBehaviorSummary {
 
 export type HealthLevel = "EXCELLENT" | "GOOD" | "FRAGILE" | "CRITICAL";
 export type HealthIndicatorKey =
-  | "BALANCE"
+  | "RESERVE"
   | "SAVINGS"
   | "DEBT"
   | "BALANCE_EVOLUTION"
   | "INCOME_STABILITY"
   | "BUDGET";
 export type HealthIndicatorStatus = "GOOD" | "WARNING" | "CRITICAL" | "NEUTRAL";
+export type HealthIndicatorUnit = "PERCENT" | "MONTHS";
 
 export interface IntelligenceHealthIndicator {
   key: HealthIndicatorKey;
@@ -330,6 +331,7 @@ export interface IntelligenceHealthIndicator {
   score: number | null;
   status: HealthIndicatorStatus;
   value: number | null;
+  unit?: HealthIndicatorUnit;
   note: string | null;
 }
 
@@ -844,4 +846,333 @@ export async function deleteIntelligenceBudgetSimulation(
     },
   );
   if (!response.ok) throw new Error(await readError(response));
+}
+
+// ---------------------------------------------------------------------------
+// Intelligence comparative et rentabilité des activités
+// (analyse toujours toutes les activités accessibles : aucun activityId)
+// ---------------------------------------------------------------------------
+
+export type ComparativePeriodType = 'MONTH' | 'QUARTER' | 'SEMESTER' | 'YEAR' | 'CUSTOM';
+export type ComparativePeriodAnchor = 'CURRENT' | 'PREVIOUS';
+export type ComparativeActivityType = 'SALARY' | 'BUSINESS' | 'FREELANCE' | 'OTHER';
+export type ComparativeGrowthStatus =
+  | 'GROWTH'
+  | 'STAGNATION'
+  | 'DECLINE'
+  | 'NEW'
+  | 'NOT_APPLICABLE'
+  | 'INSUFFICIENT';
+export type ComparativeProfitabilityTrend = 'IMPROVING' | 'STABLE' | 'DEGRADING';
+export type ComparativeRiskLevel = 'LOW' | 'MODERATE' | 'HIGH' | 'INSUFFICIENT';
+export type ComparativeRecommendationPriority = 'HIGH' | 'MEDIUM' | 'LOW';
+export type ComparativeRecommendationKind = 'ALERT' | 'OPPORTUNITY' | 'INFO';
+export type ComparativeRevenueMode = 'UNCHANGED' | 'PROPORTIONAL' | 'CUSTOM';
+
+export interface ComparativePeriodParams {
+  period: ComparativePeriodType;
+  anchor: ComparativePeriodAnchor;
+  from?: string;
+  to?: string;
+}
+
+export interface ComparativePeriod {
+  type: ComparativePeriodType;
+  anchor: ComparativePeriodAnchor;
+  start: string;
+  endInclusive: string;
+  label: string;
+  previousStart: string;
+  previousEndInclusive: string;
+  previousLabel: string;
+  days: number;
+  monthEquivalent: number;
+  isPartial: boolean;
+}
+
+export interface ComparativeChanges {
+  incomePct: number | null;
+  expensesPct: number | null;
+  netDelta: number | null;
+  marginDeltaPts: number | null;
+}
+
+export interface ComparativeMonthPoint {
+  key: string;
+  label: string;
+  income: number;
+  expenses: number;
+  net: number;
+  margin: number | null;
+}
+
+export interface ComparativeScoreCriterion {
+  key: 'profitability' | 'growth' | 'stability' | 'saving' | 'expenseControl' | 'efficiency';
+  label: string;
+  weight: number;
+  effectiveWeight: number;
+  score: number | null;
+  valueLabel: string | null;
+  explanation: string;
+}
+
+export interface ComparativeRiskFactor {
+  key: string;
+  label: string;
+  severity: 'MODERATE' | 'HIGH';
+  detail: string;
+}
+
+export interface ComparativeRiskAssessment {
+  level: ComparativeRiskLevel;
+  points: number;
+  factors: ComparativeRiskFactor[];
+  justification: string;
+}
+
+export interface ComparativeActivity {
+  id: string;
+  name: string;
+  type: ComparativeActivityType;
+  typeLabel: string;
+  hasData: boolean;
+  monthsWithData: number;
+  income: number;
+  expenses: number;
+  fees: number;
+  netResult: number;
+  netMargin: number | null;
+  marginLabel: string;
+  expenseRatio: number | null;
+  profitabilityRate: number | null;
+  resourcesMobilized: number;
+  investmentReturn: number | null;
+  investments: { sentPeriod: number; receivedPeriod: number; sentTotal: number; receivedTotal: number };
+  loans: {
+    borrowedOutstanding: number;
+    lentOutstanding: number;
+    borrowedRepaidPeriod: number;
+    lentCollectedPeriod: number;
+  };
+  balance: { total: number; available: number; reserved: number } | null;
+  previous: { income: number; expenses: number; netResult: number; netMargin: number | null; hasData: boolean };
+  changes: ComparativeChanges;
+  growthStatus: ComparativeGrowthStatus;
+  profitabilityTrend: ComparativeProfitabilityTrend | null;
+  stability: {
+    incomeVariation: number | null;
+    positiveMonthsRatio: number | null;
+    score: number | null;
+    monthsObserved: number;
+  };
+  saving: { monthlyAverage: number; monthlyPrudent: number | null };
+  shares: { income: number | null; expenses: number | null; resources: number | null; netPositive: number | null };
+  allTimeNet: number;
+  recurringIncomeShare: number | null;
+  monthly: ComparativeMonthPoint[];
+  score: {
+    total: number | null;
+    rank: number | null;
+    criteria: ComparativeScoreCriterion[];
+    strengths: string[];
+    weaknesses: string[];
+    explanation: string;
+  };
+  risk: ComparativeRiskAssessment;
+  notes: string[];
+}
+
+export interface ComparativeRankingItem {
+  activityId: string;
+  name: string;
+  value: number;
+  display: string;
+}
+
+export interface ComparativeRanking {
+  key: string;
+  title: string;
+  question: string;
+  metricLabel: string;
+  winner: ComparativeRankingItem | null;
+  items: ComparativeRankingItem[];
+  explanation: string;
+}
+
+export interface ComparativePortfolio {
+  activityCount: number;
+  activeActivityCount: number;
+  income: number;
+  expenses: number;
+  fees: number;
+  netResult: number;
+  netMargin: number | null;
+  expenseRatio: number | null;
+  previous: { income: number; expenses: number; netResult: number; netMargin: number | null };
+  changes: ComparativeChanges;
+  monthlySavingCapacity: number;
+  internalInvestments: number;
+  balance: {
+    total: number;
+    available: number;
+    reserved: number;
+    lentOutstanding: number;
+    borrowedOutstanding: number;
+  } | null;
+  monthly: ComparativeMonthPoint[];
+  unassigned: { income: number; expenses: number; count: number } | null;
+}
+
+export interface ComparativeHighlights {
+  largestNetResult: ComparativeRankingItem | null;
+  bestMargin: ComparativeRankingItem | null;
+  biggestResourceConsumer: ComparativeRankingItem | null;
+  topWealthContributor: ComparativeRankingItem | null;
+  deficitActivities: ComparativeRankingItem[];
+  degradingActivities: ComparativeRankingItem[];
+}
+
+export interface ComparativePortfolioRisk extends ComparativeRiskAssessment {
+  concentration: {
+    topActivityId: string | null;
+    topActivityName: string | null;
+    topShare: number | null;
+    hhi: number | null;
+    incomeSourceCount: number;
+  };
+  riskDistribution: Record<ComparativeRiskLevel, number>;
+}
+
+export interface ComparativeResourceItem {
+  activityId: string;
+  name: string;
+  resourcesMobilized: number;
+  resourceShare: number | null;
+  incomeShare: number | null;
+  incomePerResource: number | null;
+  efficiency: number | null;
+  efficiencyGap: number | null;
+  classification: 'EFFICIENT' | 'BALANCED' | 'LOW_YIELD' | 'COST_CENTER' | 'INCOME_SOURCE' | 'NO_DATA';
+}
+
+export interface ComparativeResources {
+  totalResources: number;
+  items: ComparativeResourceItem[];
+  topConsumers: ComparativeRankingItem[];
+  bestReturns: ComparativeRankingItem[];
+  lowYield: ComparativeRankingItem[];
+  suggestions: string[];
+}
+
+export interface ComparativeRecommendation {
+  id: string;
+  kind: ComparativeRecommendationKind;
+  priority: ComparativeRecommendationPriority;
+  title: string;
+  description: string;
+  activityId: string | null;
+  activityName: string | null;
+  indicators: Array<{ label: string; value: string }>;
+  action: string;
+}
+
+export interface IntelligenceComparative {
+  enabled: boolean;
+  available: boolean;
+  explanation: string | null;
+  currency: 'MGA';
+  generatedAt: string;
+  period: ComparativePeriod | null;
+  hasData: boolean;
+  scopeLimited: boolean;
+  portfolio: ComparativePortfolio | null;
+  activities: ComparativeActivity[];
+  rankings: ComparativeRanking[];
+  scoreRanking: ComparativeRankingItem[];
+  highlights: ComparativeHighlights | null;
+  risks: ComparativePortfolioRisk | null;
+  resources: ComparativeResources | null;
+  recommendations: ComparativeRecommendation[];
+  alertIds: string[];
+  attentionCount: number;
+  dataNotes: string[];
+}
+
+export interface IntelligenceComparativeSummary {
+  enabled: boolean;
+  attentionCount: number;
+  alertIds: string[];
+}
+
+export interface ComparativeSimulationAdjustment {
+  activityId: string;
+  expenseDelta: number;
+  revenueMode: ComparativeRevenueMode;
+  revenueDelta: number;
+}
+
+export interface ComparativeSimulationTotals {
+  income: number;
+  expenses: number;
+  netResult: number;
+  netMargin: number | null;
+}
+
+export interface ComparativeSimulationResult {
+  period: ComparativePeriod;
+  activities: Array<{
+    activityId: string;
+    name: string;
+    revenueMode: ComparativeRevenueMode;
+    baseline: ComparativeSimulationTotals;
+    simulated: ComparativeSimulationTotals;
+    netDelta: number;
+    assumption: string | null;
+  }>;
+  baseline: ComparativeSimulationTotals & { topIncomeShare: number | null };
+  simulated: ComparativeSimulationTotals & { topIncomeShare: number | null };
+  netDelta: number;
+  expenseBalance: number;
+  warnings: string[];
+  assumptions: string[];
+}
+
+function comparativeQuery(params: ComparativePeriodParams): string {
+  const search = new URLSearchParams({ period: params.period, anchor: params.anchor });
+  if (params.period === 'CUSTOM') {
+    if (params.from) search.set('from', params.from);
+    if (params.to) search.set('to', params.to);
+  }
+  return `?${search.toString()}`;
+}
+
+export async function getIntelligenceComparative(
+  params: ComparativePeriodParams,
+): Promise<IntelligenceComparative> {
+  const response = await fetch(`${API_URL}/comparative${comparativeQuery(params)}`, {
+    headers: buildAuthHeaders(),
+  });
+  if (!response.ok) throw new Error(await readError(response));
+  return response.json();
+}
+
+export async function getIntelligenceComparativeSummary(): Promise<IntelligenceComparativeSummary> {
+  const response = await fetch(`${API_URL}/comparative/summary`, {
+    headers: buildAuthHeaders(),
+  });
+  if (!response.ok) throw new Error(await readError(response));
+  return response.json();
+}
+
+export async function simulateIntelligenceComparative(
+  params: ComparativePeriodParams,
+  adjustments: ComparativeSimulationAdjustment[],
+): Promise<ComparativeSimulationResult> {
+  const response = await fetch(`${API_URL}/comparative/simulation${comparativeQuery(params)}`, {
+    method: 'POST',
+    headers: buildAuthHeaders(true),
+    body: JSON.stringify({ adjustments }),
+  });
+  if (!response.ok) throw new Error(await readError(response));
+  return response.json();
 }

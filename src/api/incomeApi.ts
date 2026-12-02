@@ -78,6 +78,7 @@ interface IncomeQueryParams {
   activityId?: string;
   page?: number;
   limit?: number;
+  search?: string;
 }
 
 function isValidPaymentType(type: unknown): type is PaymentType {
@@ -203,6 +204,9 @@ export async function getIncomes(params?: IncomeQueryParams): Promise<Income[] |
   }
   if (params?.limit) {
     query.set("limit", String(params.limit));
+  }
+  if (params?.search?.trim()) {
+    query.set("search", params.search.trim());
   }
 
   const url = `${INCOME_API_URL}/user/${encodeURIComponent(userId)}${query.toString() ? `?${query.toString()}` : ""}`;

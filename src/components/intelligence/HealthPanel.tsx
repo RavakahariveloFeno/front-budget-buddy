@@ -119,6 +119,15 @@ function formatPercentValue(value: number | null): string {
   return `${Math.round(value).toLocaleString("fr-FR")} %`;
 }
 
+function formatIndicatorValue(indicator: IntelligenceHealthIndicator): string {
+  if (indicator.value === null) return "—";
+  if (indicator.unit === "MONTHS") {
+    const months = Math.round(indicator.value * 10) / 10;
+    return `${months.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} mois`;
+  }
+  return formatPercentValue(indicator.value);
+}
+
 export default function HealthPanel() {
   const selectedActivityId = useActivityFilterStore((state) => state.selectedActivityId);
   const currentUserId = getCurrentUserId();
@@ -317,7 +326,7 @@ export default function HealthPanel() {
 
               <div>
                 <p className="text-2xl font-display font-bold" style={{ color: indicator.available ? color : "hsl(var(--muted-foreground))" }}>
-                  {indicator.available ? formatPercentValue(indicator.value) : "Non mesurable"}
+                  {indicator.available ? formatIndicatorValue(indicator) : "Non mesurable"}
                 </p>
                 <div className="mt-2 h-1.5 rounded-full" style={{ background: "hsl(var(--border))" }}>
                   <div

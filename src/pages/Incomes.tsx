@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { ArrowDownUp, Plus, TrendingUp, Pencil, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowDownUp, Plus, TrendingUp, Pencil, Trash2, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import Header from "@/components/layout/Header";
 import { formatCurrency, formatDate } from "@/data/staticData";
@@ -55,6 +55,9 @@ export default function Incomes() {
   const [incomeList, setIncomeList] = useState<Income[]>([]);
   const [incomePage, setIncomePage] = useState(1);
   const [incomeTotal, setIncomeTotal] = useState(0);
+  const [incomeSearch, setIncomeSearch] = useState("");
+  const [debouncedIncomeSearch, setDebouncedIncomeSearch] = useState("");
+  const incomeRequestIdRef = useRef(0);
   const [activityList, setActivityList] = useState<Activity[]>([]);
   const [incomeStats, setIncomeStats] = useState<IncomeStatistics>(EMPTY_INCOME_STATS);
   const [formOpen, setFormOpen] = useState(false);
@@ -66,6 +69,9 @@ export default function Incomes() {
   const [withdrawalDeleteOpen, setWithdrawalDeleteOpen] = useState(false);
   const [withdrawalDeleteTarget, setWithdrawalDeleteTarget] = useState<Withdrawal | null>(null);
   const [withdrawalList, setWithdrawalList] = useState<Withdrawal[]>([]);
+  const [withdrawalSearch, setWithdrawalSearch] = useState("");
+  const [debouncedWithdrawalSearch, setDebouncedWithdrawalSearch] = useState("");
+  const withdrawalRequestIdRef = useRef(0);
   const [withdrawalAmount, setWithdrawalAmount] = useState("");
   const [withdrawalDescription, setWithdrawalDescription] = useState("");
   const [withdrawalDate, setWithdrawalDate] = useState(new Date().toISOString().split("T")[0]);
@@ -98,15 +104,19 @@ export default function Incomes() {
   );
 
   const loadIncomes = async () => {
+    const requestId = ++incomeRequestIdRef.current;
     try {
       const remoteIncomes = await getIncomes({
         activityId: selectedActivityId ?? undefined,
         page: incomePage,
         limit: TABLE_PAGE_SIZE,
+        search: debouncedIncomeSearch,
       });
+      if (requestId !== incomeRequestIdRef.current) return;
       setIncomeList(remoteIncomes.items);
       setIncomeTotal(remoteIncomes.total);
     } catch (error) {
+      if (requestId !== incomeRequestIdRef.current) return;
       console.error("Impossible de charger les entrées depuis l'API.", error);
       setIncomeList([]);
       setIncomeTotal(0);
@@ -124,15 +134,19 @@ export default function Incomes() {
   };
 
   const loadWithdrawals = async () => {
+    const requestId = ++withdrawalRequestIdRef.current;
     try {
       const data = await getWithdrawals({
         activityId: selectedActivityId ?? undefined,
         page: withdrawalPage,
         limit: TABLE_PAGE_SIZE,
+        search: debouncedWithdrawalSearch,
       });
+      if (requestId !== withdrawalRequestIdRef.current) return;
       setWithdrawalList(data.items);
       setWithdrawalTotal(data.total);
     } catch (error) {
+      if (requestId !== withdrawalRequestIdRef.current) return;
       console.error("Impossible de charger les transferts depuis l'API.", error);
       setWithdrawalList([]);
       setWithdrawalTotal(0);
@@ -174,12 +188,22 @@ export default function Incomes() {
   }, [selectedActivityId]);
 
   useEffect(() => {
+    const timeoutId = window.setTimeout(() => setDebouncedIncomeSearch(incomeSearch.trim()), 300);
+    return () => window.clearTimeout(timeoutId);
+  }, [incomeSearch]);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => setDebouncedWithdrawalSearch(withdrawalSearch.trim()), 300);
+    return () => window.clearTimeout(timeoutId);
+  }, [withdrawalSearch]);
+
+  useEffect(() => {
     loadIncomes();
-  }, [selectedActivityId, incomePage]);
+  }, [selectedActivityId, incomePage, debouncedIncomeSearch]);
 
   useEffect(() => {
     loadWithdrawals();
-  }, [selectedActivityId, withdrawalPage]);
+  }, [selectedActivityId, withdrawalPage, debouncedWithdrawalSearch]);
 
   useEffect(() => {
     if (!withdrawalOpen) return;
@@ -564,6 +588,24 @@ export default function Incomes() {
               </span>
             </p>
             <div className="flex items-center gap-2">
+              <div
+                className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border px-3 py-1.5 sm:w-64 sm:flex-none"
+                style={{ background: "hsl(var(--secondary))", borderColor: "hsl(var(--border))" }}
+              >
+                <Search size={14} style={{ color: "hsl(var(--muted-foreground))" }} />
+                <input
+                  type="search"
+                  value={incomeSearch}
+                  onChange={(event) => {
+                    setIncomeSearch(event.target.value);
+                    setIncomePage(1);
+                  }}
+                  placeholder="Rechercher une entrée..."
+                  aria-label="Rechercher dans toutes les entrées"
+                  className="w-full bg-transparent text-xs outline-none placeholder:text-muted-foreground"
+                  style={{ color: "hsl(var(--foreground))" }}
+                />
+              </div>
               <button
                 onClick={() => {
                   setWithdrawalEditItem(null);
@@ -655,16 +697,36 @@ export default function Incomes() {
                 ({withdrawalTotal})
               </span>
             </p>
-            <button
-              onClick={() => {
-                setWithdrawalEditItem(null);
-                setWithdrawalOpen(true);
-              }}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium"
-              style={{ background: "var(--gradient-warning)", color: "hsl(var(--warning-foreground))" }}
-            >
-              <ArrowDownUp size={13} /> Ajouter
-            </button>
+            <div className="flex min-w-0 items-center gap-2">
+              <div
+                className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border px-3 py-1.5 sm:w-64 sm:flex-none"
+                style={{ background: "hsl(var(--secondary))", borderColor: "hsl(var(--border))" }}
+              >
+                <Search size={14} style={{ color: "hsl(var(--muted-foreground))" }} />
+                <input
+                  type="search"
+                  value={withdrawalSearch}
+                  onChange={(event) => {
+                    setWithdrawalSearch(event.target.value);
+                    setWithdrawalPage(1);
+                  }}
+                  placeholder="Rechercher un transfert..."
+                  aria-label="Rechercher dans les transferts"
+                  className="w-full bg-transparent text-xs outline-none placeholder:text-muted-foreground"
+                  style={{ color: "hsl(var(--foreground))" }}
+                />
+              </div>
+              <button
+                onClick={() => {
+                  setWithdrawalEditItem(null);
+                  setWithdrawalOpen(true);
+                }}
+                className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium"
+                style={{ background: "var(--gradient-warning)", color: "hsl(var(--warning-foreground))" }}
+              >
+                <ArrowDownUp size={13} /> Ajouter
+              </button>
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full data-table">

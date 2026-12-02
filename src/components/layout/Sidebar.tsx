@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { getCurrentUser, getCurrentUserId } from "@/api/authApi";
 import { useActiveManagedProfile } from "@/hooks/useActiveManagedProfile";
+import { useComparativeNotifications } from "@/hooks/useComparativeNotifications";
 import { useActivityFilterStore } from "@/stores/activityFilterStore";
 import { useQuery } from "@tanstack/react-query";
 import { getActivityModules } from "@/api/moduleApi";
@@ -69,15 +70,20 @@ export default function Sidebar({
     queryFn: getPilgoIntelligenceSettings,
     enabled: Boolean(currentUserId),
     staleTime: 15_000,
-    refetchInterval: 30_000,
+    refetchInterval: 300_000,
   });
   const { data: intelligenceSummary } = useQuery({
     queryKey: ["pilgo-intelligence", "summary", currentUserId, selectedActivityId ?? "all"],
     queryFn: () => getIntelligenceAnomalySummary(selectedActivityId ?? undefined),
     enabled: Boolean(intelligenceSettings?.enabled),
-    staleTime: 15_000,
-    refetchInterval: 30_000,
+    staleTime: 30_000,
+    refetchInterval: 120_000,
   });
+  // Notifications internes à Pilgo Intelligence : anomalies à traiter + alertes
+  // comparatives non lues (toutes activités).
+  const comparativeNotifications = useComparativeNotifications(Boolean(intelligenceSettings?.enabled));
+  const intelligenceBadgeCount =
+    (intelligenceSummary?.attentionCount ?? 0) + comparativeNotifications.unreadCount;
   const location = useLocation();
   const isDrawer = mode === "drawer";
   const effectiveCollapsed = isDrawer ? false : collapsed;
@@ -223,7 +229,7 @@ export default function Sidebar({
                   className={`nav-item ${location.pathname.startsWith("/intelligence") ? "active" : ""}`}
                   title={
                     effectiveCollapsed
-                      ? `Pilgo Intelligence${intelligenceSummary?.attentionCount ? ` ${intelligenceSummary.attentionCount}` : ""}`
+                      ? `Pilgo Intelligence${intelligenceBadgeCount ? ` ${intelligenceBadgeCount}` : ""}`
                       : undefined
                   }
                 >
@@ -231,15 +237,15 @@ export default function Sidebar({
                   {!effectiveCollapsed && (
                     <span className="animate-fade-in truncate">Pilgo Intelligence</span>
                   )}
-                  {(intelligenceSummary?.attentionCount ?? 0) > 0 && (
+                  {intelligenceBadgeCount > 0 && (
                     <span
                       className="ml-auto min-w-5 h-5 px-1 rounded-full flex items-center justify-center text-[10px] font-semibold"
                       style={{ background: "hsl(var(--destructive))", color: "hsl(var(--destructive-foreground))" }}
-                      aria-label={`${intelligenceSummary?.attentionCount} anomalies à consulter`}
+                      aria-label={`${intelligenceBadgeCount} notifications Pilgo Intelligence non lues`}
                     >
-                      {(intelligenceSummary?.attentionCount ?? 0) > 99
+                      {intelligenceBadgeCount > 99
                         ? "99+"
-                        : intelligenceSummary?.attentionCount}
+                        : intelligenceBadgeCount}
                     </span>
                   )}
                 </div>
@@ -253,12 +259,12 @@ export default function Sidebar({
             <div className={`nav-item ${location.pathname.startsWith("/intelligence") ? "active" : ""}`}>
               <BrainCircuit size={18} className="flex-shrink-0" />
               {!effectiveCollapsed && <span className="animate-fade-in truncate">Pilgo Intelligence</span>}
-              {(intelligenceSummary?.attentionCount ?? 0) > 0 && (
+              {intelligenceBadgeCount > 0 && (
                 <span
                   className="ml-auto min-w-5 h-5 px-1 rounded-full flex items-center justify-center text-[10px] font-semibold"
                   style={{ background: "hsl(var(--destructive))", color: "hsl(var(--destructive-foreground))" }}
                 >
-                  {(intelligenceSummary?.attentionCount ?? 0) > 99 ? "99+" : intelligenceSummary?.attentionCount}
+                  {intelligenceBadgeCount > 99 ? "99+" : intelligenceBadgeCount}
                 </span>
               )}
             </div>

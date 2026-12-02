@@ -6,6 +6,8 @@ export const CHART_TOOLTIP_STYLE = {
     fontSize: "12px",
     color: "hsl(213, 31%, 93%)",
   },
+  labelStyle: { color: "hsl(158, 64%, 52%)" },
+  itemStyle: { color: "hsl(263, 70%, 75%)" },
 };
 
 export const CATEGORY_FALLBACK_COLORS = [

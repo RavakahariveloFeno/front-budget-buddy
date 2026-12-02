@@ -219,7 +219,7 @@ export default function BehaviorPanel() {
         explanation={behavior.explanation}
         observedMonths={behavior.observedMonths}
         minimumMonths={behavior.minimumMonths}
-        progressDetail={`${behavior.observedMonths} / ${behavior.minimumMonths} mois minimum`}
+        progressDetail={`${behavior.observedMonths} / ${behavior.minimumMonths} mois minimum · ${behavior.transactionCount} / ${behavior.minimumTransactions} dépenses minimum`}
         footer={`Au moins ${behavior.minimumMonths} mois et ${behavior.minimumTransactions} dépenses sont nécessaires pour dégager des habitudes fiables. Continuez à enregistrer vos dépenses.`}
       />
     );

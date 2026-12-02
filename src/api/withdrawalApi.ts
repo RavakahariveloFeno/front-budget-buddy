@@ -25,6 +25,7 @@ interface WithdrawalQueryParams {
   activityId?: string;
   page?: number;
   limit?: number;
+  search?: string;
 }
 
 function toIsoDate(date: string): string {
@@ -130,6 +131,9 @@ export async function getWithdrawals(paramsOrUserId?: string | WithdrawalQueryPa
   }
   if (params?.limit) {
     query.set("limit", String(params.limit));
+  }
+  if (params?.search?.trim()) {
+    query.set("search", params.search.trim());
   }
 
   const response = await fetch(`${WITHDRAWAL_API_URL}/user/${encodeURIComponent(userId)}${query.toString() ? `?${query.toString()}` : ""}`, {
