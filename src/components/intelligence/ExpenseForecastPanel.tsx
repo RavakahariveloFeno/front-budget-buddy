@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+﻿import { useQuery } from "@tanstack/react-query";
 import {
   Bar,
   CartesianGrid,
@@ -29,6 +29,7 @@ const METHOD_LABEL: Record<ForecastMethod, string> = {
   AVERAGE: "Moyenne historique",
   WEIGHTED_MOVING_AVERAGE: "Moyenne mobile pondérée",
   WMA_WITH_REGRESSION: "Moyenne pondérée + régression",
+  TENSORFLOW_JS: "Modèle TensorFlow.js évalué",
 };
 import { formatCurrency } from "@/data/staticData";
 import { useActivityFilterStore } from "@/stores/activityFilterStore";
@@ -463,3 +464,4 @@ export default function ExpenseForecastPanel() {
     </div>
   );
 }
+

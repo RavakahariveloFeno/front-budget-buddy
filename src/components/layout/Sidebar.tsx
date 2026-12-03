@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState, type ComponentType, type CSSProperties } from "react";
+﻿import { Fragment, useMemo, useState, type ComponentType, type CSSProperties } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -17,13 +17,13 @@ import {
   LayoutGrid,
   BrainCircuit,
 } from "lucide-react";
-import { getCurrentUser, getCurrentUserId } from "@/api/authApi";
+import { getCurrentUser } from "@/api/authApi";
 import { useActiveManagedProfile } from "@/hooks/useActiveManagedProfile";
-import { useComparativeNotifications } from "@/hooks/useComparativeNotifications";
+import { useIntelligenceNotifications } from "@/hooks/useIntelligenceNotifications";
 import { useActivityFilterStore } from "@/stores/activityFilterStore";
 import { useQuery } from "@tanstack/react-query";
 import { getActivityModules } from "@/api/moduleApi";
-import { getIntelligenceAnomalySummary, getPilgoIntelligenceSettings } from "@/api/intelligenceApi";
+
 import { getActivities } from "@/api/activityApi";
 import { PREDEFINED_MODULES } from "@/data/staticData";
 import * as Icons from "lucide-react";
@@ -58,32 +58,15 @@ export default function Sidebar({
   onNavigate?: () => void;
 }) {
   const currentUser = getCurrentUser();
-  const currentUserId = getCurrentUserId();
+
   const isManagedProfile = Boolean(currentUser?.profileId);
   const isSuperAdminUser = currentUser?.role === "SUPERADMIN";
   const { data: managedProfile } = useActiveManagedProfile();
   const selectedActivityId = useActivityFilterStore((state) => state.selectedActivityId);
   const [collapsed, setCollapsed] = useState(false);
   const getModuleStatus = useModuleCatalogStore((s) => s.getModuleStatus);
-  const { data: intelligenceSettings } = useQuery({
-    queryKey: ["pilgo-intelligence", "settings", currentUserId],
-    queryFn: getPilgoIntelligenceSettings,
-    enabled: Boolean(currentUserId),
-    staleTime: 15_000,
-    refetchInterval: 300_000,
-  });
-  const { data: intelligenceSummary } = useQuery({
-    queryKey: ["pilgo-intelligence", "summary", currentUserId, selectedActivityId ?? "all"],
-    queryFn: () => getIntelligenceAnomalySummary(selectedActivityId ?? undefined),
-    enabled: Boolean(intelligenceSettings?.enabled),
-    staleTime: 30_000,
-    refetchInterval: 120_000,
-  });
-  // Notifications internes à Pilgo Intelligence : anomalies à traiter + alertes
-  // comparatives non lues (toutes activités).
-  const comparativeNotifications = useComparativeNotifications(Boolean(intelligenceSettings?.enabled));
-  const intelligenceBadgeCount =
-    (intelligenceSummary?.attentionCount ?? 0) + comparativeNotifications.unreadCount;
+  const intelligenceNotifications = useIntelligenceNotifications();
+  const intelligenceBadgeCount = intelligenceNotifications.totalUnreadCount;
   const location = useLocation();
   const isDrawer = mode === "drawer";
   const effectiveCollapsed = isDrawer ? false : collapsed;
@@ -169,7 +152,7 @@ export default function Sidebar({
   ]);
 
   const canViewIntelligence =
-    Boolean(intelligenceSettings?.enabled) &&
+    intelligenceNotifications.enabled &&
     (!isManagedProfile || (managedProfile?.menuAccess ?? []).includes("intelligence"));
 
   const visibleNavItems = useMemo(() => {
@@ -352,3 +335,6 @@ export default function Sidebar({
     </aside>
   );
 }
+
+
+
