@@ -12,12 +12,15 @@ interface FormDialogProps {
   title: string;
   children: React.ReactNode;
   className?: string;
+  /** Call event.preventDefault() to keep the dialog open (e.g. to close a dropdown first). */
+  onEscapeKeyDown?: (event: KeyboardEvent) => void;
 }
 
-export default function FormDialog({ open, onOpenChange, title, children, className }: FormDialogProps) {
+export default function FormDialog({ open, onOpenChange, title, children, className, onEscapeKeyDown }: FormDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        onEscapeKeyDown={onEscapeKeyDown}
         className={cn("border-border max-h-[85vh] overflow-y-auto", className)}
         style={{ background: "hsl(225, 27%, 10%)" }}
       >

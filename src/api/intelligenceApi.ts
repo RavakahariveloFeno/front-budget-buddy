@@ -1177,3 +1177,71 @@ export async function simulateIntelligenceComparative(
   return response.json();
 }
 
+
+export interface CategorySuggestionInput {
+  description: string;
+  amount?: number;
+  paymentType?: 'CARD' | 'CASH' | 'MOBILE';
+  date?: string;
+  activityId?: string;
+}
+
+export interface CategorySuggestion {
+  categoryId: string;
+  /** 0 – 1. */
+  confidence: number;
+  /** HISTORY: same description in past expenses; MODEL: TensorFlow.js classifier. */
+  source: 'HISTORY' | 'MODEL';
+}
+
+export interface CategorySuggestionResult {
+  status: 'DISABLED' | 'INSUFFICIENT_DATA' | 'LEARNING' | 'READY';
+  suggestions: CategorySuggestion[];
+  labelledSamples: number;
+  modelAccuracy: number | null;
+}
+
+export async function suggestExpenseCategory(
+  input: CategorySuggestionInput,
+  signal?: AbortSignal,
+): Promise<CategorySuggestionResult> {
+  const response = await fetch(`${API_URL}/category-suggestions`, {
+    method: 'POST',
+    headers: buildAuthHeaders(true),
+    body: JSON.stringify(input),
+    signal,
+  });
+  if (!response.ok) throw new Error(await readError(response));
+  return response.json();
+}
+
+export interface ExpenseAutofillItem {
+  description: string;
+  amount: number;
+  paymentType: 'CARD' | 'CASH' | 'MOBILE' | null;
+  categoryId: string | null;
+  activityId: string | null;
+  /** Number of past expenses grouped in this entry. */
+  count: number;
+  lastDate: string;
+}
+
+export interface ExpenseAutofillResult {
+  status: 'DISABLED' | 'READY';
+  items: ExpenseAutofillItem[];
+}
+
+export async function getExpenseAutofill(
+  query: string,
+  activityId?: string,
+  signal?: AbortSignal,
+): Promise<ExpenseAutofillResult> {
+  const params = new URLSearchParams({ q: query });
+  if (activityId) params.set('activityId', activityId);
+  const response = await fetch(`${API_URL}/expense-autofill?${params.toString()}`, {
+    headers: buildAuthHeaders(),
+    signal,
+  });
+  if (!response.ok) throw new Error(await readError(response));
+  return response.json();
+}
