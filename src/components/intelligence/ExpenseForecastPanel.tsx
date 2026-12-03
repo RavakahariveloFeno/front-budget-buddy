@@ -27,8 +27,8 @@ import {
 
 const METHOD_LABEL: Record<ForecastMethod, string> = {
   AVERAGE: "Moyenne historique",
-  WEIGHTED_MOVING_AVERAGE: "Moyenne mobile pondÃ©rÃ©e",
-  WMA_WITH_REGRESSION: "Moyenne pondÃ©rÃ©e + rÃ©gression",
+  WEIGHTED_MOVING_AVERAGE: "Moyenne mobile pondérée",
+  WMA_WITH_REGRESSION: "Moyenne pondérée + régression",
   TENSORFLOW_JS: "Modèle TensorFlow.js évalué",
 };
 import { formatCurrency } from "@/data/staticData";
@@ -48,13 +48,13 @@ const TREND_META: Record<
   { label: string; color: string; background: string; icon: typeof TrendingUp }
 > = {
   UP: {
-    label: "Tendance Ã  la hausse",
+    label: "Tendance à la hausse",
     color: "hsl(var(--destructive))",
     background: "hsl(var(--destructive-dim))",
     icon: TrendingUp,
   },
   DOWN: {
-    label: "Tendance Ã  la baisse",
+    label: "Tendance à la baisse",
     color: "hsl(var(--success))",
     background: "hsl(var(--success-dim))",
     icon: TrendingDown,
@@ -72,30 +72,30 @@ const RELIABILITY_META: Record<
   { label: string; color: string; background: string }
 > = {
   HIGH: {
-    label: "FiabilitÃ© Ã©levÃ©e",
+    label: "Fiabilité élevée",
     color: "hsl(var(--success))",
     background: "hsl(var(--success-dim))",
   },
   MEDIUM: {
-    label: "FiabilitÃ© moyenne",
+    label: "Fiabilité moyenne",
     color: "hsl(var(--warning))",
     background: "hsl(var(--warning-dim))",
   },
   LOW: {
-    label: "FiabilitÃ© limitÃ©e",
+    label: "Fiabilité limitée",
     color: "hsl(var(--destructive))",
     background: "hsl(var(--destructive-dim))",
   },
 };
 
 function formatPercent(value: number | null): string {
-  if (value === null) return "â€”";
+  if (value === null) return "—";
   const sign = value > 0 ? "+" : "";
   return `${sign}${value.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %`;
 }
 
 function ForecastLoading() {
-  return <PanelLoading message="Calcul des prÃ©visions Ã  partir de votre historiqueâ€¦" />;
+  return <PanelLoading message="Calcul des prévisions à partir de votre historique…" />;
 }
 
 export default function ExpenseForecastPanel() {
@@ -116,7 +116,7 @@ export default function ExpenseForecastPanel() {
   if (forecastQuery.isError) {
     return (
       <PanelError
-        message="Impossible de calculer les prÃ©visions pour le moment."
+        message="Impossible de calculer les prévisions pour le moment."
         onRetry={() => void forecastQuery.refetch()}
       />
     );
@@ -126,12 +126,12 @@ export default function ExpenseForecastPanel() {
   if (!forecast) {
     return (
       <PanelInsufficientData
-        title="PrÃ©vision indisponible pour le moment"
-        explanation="Aucune donnÃ©e disponible pour le moment."
+        title="Prévision indisponible pour le moment"
+        explanation="Aucune donnée disponible pour le moment."
         observedMonths={0}
         minimumMonths={3}
         progressDetail="0 / 3 mois minimum"
-        footer="Les prÃ©visions ne sont affichÃ©es que lorsque lâ€™historique est suffisant, afin dâ€™Ã©viter des estimations trompeuses."
+        footer="Les prévisions ne sont affichées que lorsque l’historique est suffisant, afin d’éviter des estimations trompeuses."
       />
     );
   }
@@ -139,12 +139,12 @@ export default function ExpenseForecastPanel() {
   if (!forecast.hasEnoughData || forecast.forecast === null) {
     return (
       <PanelInsufficientData
-        title="PrÃ©vision indisponible pour le moment"
+        title="Prévision indisponible pour le moment"
         explanation={forecast.explanation}
         observedMonths={forecast.observedMonths}
         minimumMonths={forecast.minimumMonths}
         progressDetail={`${forecast.observedMonths} / ${forecast.minimumMonths} mois minimum`}
-        footer="Les prÃ©visions ne sont affichÃ©es que lorsque lâ€™historique est suffisant, afin dâ€™Ã©viter des estimations trompeuses. Continuez Ã  enregistrer vos dÃ©penses pour dÃ©bloquer cette fonctionnalitÃ©."
+        footer="Les prévisions ne sont affichées que lorsque l’historique est suffisant, afin d’éviter des estimations trompeuses. Continuez à enregistrer vos dépenses pour débloquer cette fonctionnalité."
       />
     );
   }
@@ -168,7 +168,7 @@ export default function ExpenseForecastPanel() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <p className="text-xs uppercase tracking-wide" style={{ color: "hsl(var(--muted-foreground))" }}>
-                PrÃ©vision {forecast.targetMonth ? `Â· ${forecast.targetMonth.label}` : ""}
+                Prévision {forecast.targetMonth ? `· ${forecast.targetMonth.label}` : ""}
               </p>
               <p className="mt-2 text-3xl font-display font-bold" style={{ color: "hsl(var(--foreground))" }}>
                 {formatCurrency(forecast.forecast)}
@@ -200,7 +200,7 @@ export default function ExpenseForecastPanel() {
                 Mois dernier
               </p>
               <p className="text-sm font-semibold mt-1" style={{ color: "hsl(var(--foreground))" }}>
-                {forecast.previousMonth ? formatCurrency(forecast.previousMonth.total) : "â€”"}
+                {forecast.previousMonth ? formatCurrency(forecast.previousMonth.total) : "—"}
               </p>
               <p className="text-[11px] mt-1" style={{ color: "hsl(var(--muted-foreground))" }}>
                 {forecast.previousMonth?.label ?? ""}
@@ -208,7 +208,7 @@ export default function ExpenseForecastPanel() {
             </div>
             <div className="rounded-xl p-3" style={{ background: "hsl(var(--secondary))" }}>
               <p className="text-[11px] uppercase tracking-wide" style={{ color: "hsl(var(--muted-foreground))" }}>
-                Ã‰volution prÃ©vue
+                Évolution prévue
               </p>
               <p
                 className="text-sm font-semibold mt-1"
@@ -236,17 +236,17 @@ export default function ExpenseForecastPanel() {
                 Moyenne mensuelle
               </p>
               <p className="text-sm font-semibold mt-1" style={{ color: "hsl(var(--foreground))" }}>
-                {forecast.averageMonthly === null ? "â€”" : formatCurrency(forecast.averageMonthly)}
+                {forecast.averageMonthly === null ? "—" : formatCurrency(forecast.averageMonthly)}
               </p>
               <p className="text-[11px] mt-1" style={{ color: "hsl(var(--muted-foreground))" }}>
-                Sur {forecast.historyMonths} mois analysÃ©s
+                Sur {forecast.historyMonths} mois analysés
               </p>
             </div>
           </div>
 
           <p className="text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
             {forecast.currentMonth
-              ? `Mois en cours (${forecast.currentMonth.label}) : ${formatCurrency(forecast.currentMonth.total)} dÃ©jÃ  enregistrÃ©s, non utilisÃ© pour le calcul.`
+              ? `Mois en cours (${forecast.currentMonth.label}) : ${formatCurrency(forecast.currentMonth.total)} déjà enregistrés, non utilisé pour le calcul.`
               : ""}
           </p>
         </div>
@@ -255,7 +255,7 @@ export default function ExpenseForecastPanel() {
           <div className="flex items-center gap-2">
             <Gauge size={18} style={{ color: "hsl(var(--primary))" }} />
             <p className="font-display font-semibold" style={{ color: "hsl(var(--foreground))" }}>
-              FiabilitÃ©
+              Fiabilité
             </p>
           </div>
           {reliability && reliabilityMeta ? (
@@ -282,17 +282,17 @@ export default function ExpenseForecastPanel() {
               </div>
               <ul className="text-xs space-y-1.5" style={{ color: "hsl(var(--muted-foreground))" }}>
                 <li>
-                  <span style={{ color: "hsl(var(--foreground))" }}>{reliability.monthsWithData}</span> mois avec dÃ©penses sur{" "}
-                  {forecast.historyMonths} analysÃ©s
+                  <span style={{ color: "hsl(var(--foreground))" }}>{reliability.monthsWithData}</span> mois avec dépenses sur{" "}
+                  {forecast.historyMonths} analysés
                 </li>
                 <li>
                   Variation moyenne :{" "}
                   <span style={{ color: "hsl(var(--foreground))" }}>
                     {(reliability.volatility * 100).toLocaleString("fr-FR", { maximumFractionDigits: 0 })} %
                   </span>{" "}
-                  (plus câ€™est faible, plus câ€™est prÃ©visible)
+                  (plus c’est faible, plus c’est prévisible)
                 </li>
-                <li>FenÃªtre de calcul : {forecast.weightedWindowMonths} mois pondÃ©rÃ©s</li>
+                <li>Fenêtre de calcul : {forecast.weightedWindowMonths} mois pondérés</li>
               </ul>
             </>
           ) : (
@@ -311,7 +311,7 @@ export default function ExpenseForecastPanel() {
           <div className="flex items-center gap-2">
             <AlertTriangle size={17} style={{ color: "hsl(var(--warning))" }} />
             <p className="font-display font-semibold" style={{ color: "hsl(var(--foreground))" }}>
-              Points dâ€™attention prÃ©visionnels
+              Points d’attention prévisionnels
             </p>
           </div>
           <ul className="space-y-2">
@@ -334,9 +334,9 @@ export default function ExpenseForecastPanel() {
       <div className="stat-card">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <p className="font-display font-semibold" style={{ color: "hsl(var(--foreground))" }}>
-            DÃ©penses rÃ©elles et prÃ©vision
+            Dépenses réelles et prévision
           </p>
-          <span className="badge-info">{METHOD_LABEL[forecast.method] ?? "Moyenne mobile pondÃ©rÃ©e"}</span>
+          <span className="badge-info">{METHOD_LABEL[forecast.method] ?? "Moyenne mobile pondérée"}</span>
         </div>
         <ResponsiveContainer width="100%" height={280}>
           <ComposedChart data={chartData}>
@@ -360,7 +360,7 @@ export default function ExpenseForecastPanel() {
               cursor={{ fill: "hsl(224,22%,18%,0.35)" }}
               formatter={(value: number) => formatCurrency(value)}
             />
-            <Bar dataKey="actual" name="RÃ©el" radius={[6, 6, 0, 0]} fill="hsl(158,64%,52%)" maxBarSize={44}>
+            <Bar dataKey="actual" name="Réel" radius={[6, 6, 0, 0]} fill="hsl(158,64%,52%)" maxBarSize={44}>
               {chartData.map((point) => (
                 <Cell
                   key={point.label}
@@ -370,12 +370,12 @@ export default function ExpenseForecastPanel() {
                 />
               ))}
             </Bar>
-            <Bar dataKey="forecast" name="PrÃ©vision" radius={[6, 6, 0, 0]} fill="hsl(38,92%,55%)" maxBarSize={44} />
+            <Bar dataKey="forecast" name="Prévision" radius={[6, 6, 0, 0]} fill="hsl(38,92%,55%)" maxBarSize={44} />
           </ComposedChart>
         </ResponsiveContainer>
         <p className="mt-3 text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
-          La barre orange correspond au mois Ã  venir. Le mois en cours (barre claire en pointillÃ©s) est incomplet : il est
-          affichÃ© pour information et nâ€™entre pas dans le calcul.
+          La barre orange correspond au mois à venir. Le mois en cours (barre claire en pointillés) est incomplet : il est
+          affiché pour information et n’entre pas dans le calcul.
         </p>
       </div>
 
@@ -383,7 +383,7 @@ export default function ExpenseForecastPanel() {
         <div className="stat-card lg:col-span-2 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-display font-semibold" style={{ color: "hsl(var(--foreground))" }}>
-              PrÃ©visions par catÃ©gorie
+              Prévisions par catégorie
             </p>
             <span className="text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
               Total : {formatCurrency(forecast.forecast)}
@@ -392,7 +392,7 @@ export default function ExpenseForecastPanel() {
 
           {forecast.categories.length === 0 ? (
             <p className="text-sm" style={{ color: "hsl(var(--muted-foreground))" }}>
-              Aucune catÃ©gorie avec un historique suffisant.
+              Aucune catégorie avec un historique suffisant.
             </p>
           ) : (
             <div className="space-y-4">
@@ -409,7 +409,7 @@ export default function ExpenseForecastPanel() {
                             className="rounded-full px-2 py-0.5 text-[10px] font-medium"
                             style={{ background: "hsl(var(--warning-dim))", color: "hsl(var(--warning))" }}
                           >
-                            historique limitÃ©
+                            historique limité
                           </span>
                         )}
                       </span>
@@ -427,7 +427,7 @@ export default function ExpenseForecastPanel() {
                       />
                     </div>
                     <p className="mt-1 text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
-                      Mois dernier : {formatCurrency(category.previousMonth)} Â· Ã‰volution prÃ©vue{" "}
+                      Mois dernier : {formatCurrency(category.previousMonth)} · Évolution prévue{" "}
                       {formatPercent(category.changePercent)}
                     </p>
                   </div>
@@ -441,23 +441,23 @@ export default function ExpenseForecastPanel() {
           <div className="flex items-center gap-2">
             <Sparkles size={18} style={{ color: "hsl(var(--primary))" }} />
             <p className="font-display font-semibold" style={{ color: "hsl(var(--foreground))" }}>
-              MÃ©thode de calcul
+              Méthode de calcul
             </p>
           </div>
           <p className="text-sm" style={{ color: "hsl(var(--muted-foreground))" }}>
             {forecast.explanation}
           </p>
           <ul className="text-xs space-y-1.5" style={{ color: "hsl(var(--muted-foreground))" }}>
-            <li>â€¢ MÃ©thode retenue : {METHOD_LABEL[forecast.method] ?? forecast.method}.</li>
-            <li>â€¢ Moyenne mobile pondÃ©rÃ©e : {forecast.weightedWindowMonths} derniers mois, poids croissants.</li>
+            <li>• Méthode retenue : {METHOD_LABEL[forecast.method] ?? forecast.method}.</li>
+            <li>• Moyenne mobile pondérée : {forecast.weightedWindowMonths} derniers mois, poids croissants.</li>
             <li>
-              â€¢ RÃ©gression linÃ©aire :{" "}
+              • Régression linéaire :{" "}
               {forecast.regressionRSquared === null
-                ? "non retenue (tendance trop irrÃ©guliÃ¨re)"
-                : `RÂ² = ${forecast.regressionRSquared.toLocaleString("fr-FR")}`}
+                ? "non retenue (tendance trop irrégulière)"
+                : `R² = ${forecast.regressionRSquared.toLocaleString("fr-FR")}`}
             </li>
-            <li>â€¢ Tendance historique : {trend.label.toLowerCase()} ({formatPercent(forecast.trendChangePercent)} par mois).</li>
-            <li>â€¢ Calcul effectuÃ© cÃ´tÃ© serveur Ã  partir de vos dÃ©penses enregistrÃ©es uniquement.</li>
+            <li>• Tendance historique : {trend.label.toLowerCase()} ({formatPercent(forecast.trendChangePercent)} par mois).</li>
+            <li>• Calcul effectué côté serveur à partir de vos dépenses enregistrées uniquement.</li>
           </ul>
         </div>
       </div>

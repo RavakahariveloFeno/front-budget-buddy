@@ -34,15 +34,15 @@ const superAdminNavItem = { key: "superadmin", to: "/superadmin", icon: Shield, 
 const navItems = [
   { key: "dashboard", to: "/", icon: LayoutDashboard, label: "Tableau de bord" },
   { key: "balances", to: "/balances", icon: Wallet, label: "Soldes" },
-  { key: "activities", to: "/activities", icon: Briefcase, label: "ActivitÃ©s" },
+  { key: "activities", to: "/activities", icon: Briefcase, label: "Activités" },
   { key: "modules", to: "/modules", icon: LayoutGrid, label: "Modules" },
-  { key: "incomes", to: "/incomes", icon: TrendingUp, label: "EntrÃ©es" },
+  { key: "incomes", to: "/incomes", icon: TrendingUp, label: "Entrées" },
   { key: "expenses", to: "/expenses", icon: TrendingDown, label: "Sorties" },
-  { key: "categories", to: "/categories", icon: Tag, label: "CatÃ©gories" },
+  { key: "categories", to: "/categories", icon: Tag, label: "Catégories" },
   { key: "budgets", to: "/budgets", icon: PiggyBank, label: "Budgets" },
-  { key: "loans", to: "/loans", icon: CreditCard, label: "PrÃªts" },
+  { key: "loans", to: "/loans", icon: CreditCard, label: "Prêts" },
   { key: "investments", to: "/investments", icon: ArrowLeftRight, label: "Investissements" },
-  { key: "settings", to: "/settings", icon: Settings, label: "ParamÃ¨tres" },
+  { key: "settings", to: "/settings", icon: Settings, label: "Paramètres" },
 ];
 
 function DynamicIcon({ name, ...props }: { name: string; size?: number; className?: string; style?: CSSProperties }) {
@@ -295,7 +295,7 @@ export default function Sidebar({
                     const firstMenuPath = module.menus[0]?.path ?? "stock";
                     const to = `/activities/${group.activity.id}/modules/${module.id}/${firstMenuPath}`;
                     const isActive = location.pathname.startsWith(`/activities/${group.activity.id}/modules/${module.id}`);
-                    const tooltip = effectiveCollapsed ? `${group.activity.name} Â· ${module.name}` : undefined;
+                    const tooltip = effectiveCollapsed ? `${group.activity.name} · ${module.name}` : undefined;
 
                     return (
                       <NavLink key={`${group.activity.id}-${module.id}`} to={to} onClick={onNavigate}>

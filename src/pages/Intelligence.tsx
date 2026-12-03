@@ -53,7 +53,7 @@ export default function Intelligence() {
     <div className="animate-fade-in">
       <Header
         title="Pilgo Intelligence"
-        subtitle="Analyses, prÃ©visions et simulation de vos finances"
+        subtitle="Analyses, prévisions et simulation de vos finances"
       />
 
       <div className="p-6 space-y-5">
@@ -63,7 +63,7 @@ export default function Intelligence() {
             style={{ color: "hsl(var(--muted-foreground))" }}
           >
             <LoaderCircle size={16} className="animate-spin" />
-            Chargement de Pilgo Intelligenceâ€¦
+            Chargement de Pilgo Intelligence…
           </div>
         ) : !moduleEnabled ? (
           <div
@@ -89,8 +89,8 @@ export default function Intelligence() {
                   className="text-sm mt-1"
                   style={{ color: "hsl(var(--muted-foreground))" }}
                 >
-                  Ce module global analyse les dÃ©penses de toutes vos activitÃ©s.
-                  Vous pouvez lâ€™activer depuis la page Modules.
+                  Ce module global analyse les dépenses de toutes vos activités.
+                  Vous pouvez l’activer depuis la page Modules.
                 </p>
                 <Button className="mt-4" onClick={() => navigate("/modules")}>
                   Ouvrir les modules
@@ -121,7 +121,7 @@ export default function Intelligence() {
                 className="gap-2 whitespace-nowrap px-3 py-2 data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
               >
                 <TrendingUp size={15} />
-                PrÃ©visions
+                Prévisions
                 <TabBadge count={notifications.counts.forecast} />
               </TabsTrigger>
               <TabsTrigger
@@ -137,7 +137,7 @@ export default function Intelligence() {
                 className="gap-2 whitespace-nowrap px-3 py-2 data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
               >
                 <HeartPulse size={15} />
-                SantÃ©
+                Santé
                 <TabBadge count={notifications.counts.health} />
               </TabsTrigger>
               <TabsTrigger
@@ -145,7 +145,7 @@ export default function Intelligence() {
                 className="gap-2 whitespace-nowrap px-3 py-2 data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
               >
                 <CalendarClock size={15} />
-                RÃ©currentes
+                Récurrentes
                 <TabBadge count={notifications.counts.recurring} />
               </TabsTrigger>
               <TabsTrigger
@@ -153,7 +153,7 @@ export default function Intelligence() {
                 className="gap-2 whitespace-nowrap px-3 py-2 data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
               >
                 <PiggyBank size={15} />
-                Ã‰pargne
+                Épargne
                 <TabBadge count={notifications.counts.saving} />
               </TabsTrigger>
               <TabsTrigger
@@ -166,10 +166,10 @@ export default function Intelligence() {
               <TabsTrigger
                 value="comparative"
                 className="gap-2 whitespace-nowrap px-3 py-2 data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
-                title="Intelligence comparative et rentabilitÃ© des activitÃ©s"
+                title="Intelligence comparative et rentabilité des activités"
               >
                 <Scale size={15} />
-                Comparatif des activitÃ©s
+                Comparatif des activités
                 <TabBadge count={notifications.counts.comparative} />
               </TabsTrigger>
             </TabsList>

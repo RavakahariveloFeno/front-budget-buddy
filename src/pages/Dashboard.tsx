@@ -34,7 +34,7 @@ import type { Investment, Loan } from "@/data/staticData";
 import { compareByMostRecent } from "@/lib/recent-sort";
 import { useActivityFilterStore } from "@/stores/activityFilterStore";
 
-/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* Helpers */
 
 function CircularProgress({
   value,
@@ -81,7 +81,7 @@ function CircularProgress({
   );
 }
 
-/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ StatCard â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* StatCard */
 
 function StatCard({
   label,
@@ -164,7 +164,7 @@ function StatCard({
   );
 }
 
-/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ constants â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* Constants */
 
 const CHART_COLORS = [
   "#10b981",
@@ -225,7 +225,7 @@ const ACTIVITY_TYPE_LABELS: Record<string, string> = {
   OTHER: "Autre",
 };
 
-/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Dashboard â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* Dashboard */
 
 export default function Dashboard() {
   const selectedActivityId = useActivityFilterStore((state) => state.selectedActivityId);
@@ -481,7 +481,7 @@ export default function Dashboard() {
 
       <div className="space-y-6 p-6">
 
-        {/* â”€â”€ Hero + Stat Cards â”€â”€ */}
+        {/* Hero + Stat Cards */}
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.4fr_1fr]">
 
           {/* Hero balance */}
@@ -1017,11 +1017,11 @@ export default function Dashboard() {
                           }}
                         >
                           {tx.kind === "income"
-                            ? "EntrÃ©e"
+                            ? "Entrée"
                             : tx.kind === "expense"
                               ? "Sortie"
                               : tx.kind === "loan"
-                                ? "PrÃªt"
+                                ? "Prêt"
                                 : tx.kind === "loanPayment"
                                   ? "Paiement"
                                 : "Invest."}
@@ -1515,9 +1515,9 @@ export default function Dashboard() {
                     </div>
 
                     <div className="flex justify-between text-[10px] text-muted-foreground mt-1">
-                      <span>ðŸ’µ {cashPct}%</span>
-                      <span>ðŸ’³ {cardPct}%</span>
-                      <span>ðŸ“± {mobilePct}%</span>
+                      <span>💵 {cashPct}%</span>
+                      <span>💳 {cardPct}%</span>
+                      <span>📱 {mobilePct}%</span>
                     </div>
                   </div>)}
 

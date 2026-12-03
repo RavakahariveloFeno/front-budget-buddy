@@ -849,8 +849,8 @@ export async function deleteIntelligenceBudgetSimulation(
 }
 
 // ---------------------------------------------------------------------------
-// Intelligence comparative et rentabilitÃ© des activitÃ©s
-// (analyse toujours toutes les activitÃ©s accessibles : aucun activityId)
+// Intelligence comparative et rentabilité des activités
+// (analyse toujours toutes les activités accessibles : aucun activityId)
 // ---------------------------------------------------------------------------
 
 export type ComparativePeriodType = 'MONTH' | 'QUARTER' | 'SEMESTER' | 'YEAR' | 'CUSTOM';
