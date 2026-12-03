@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState, type ComponentType, type CSSProperties } from "react";
+﻿import { Fragment, useMemo, useState, type ComponentType, type CSSProperties } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -17,13 +17,13 @@ import {
   LayoutGrid,
   BrainCircuit,
 } from "lucide-react";
-import { getCurrentUser, getCurrentUserId } from "@/api/authApi";
+import { getCurrentUser } from "@/api/authApi";
 import { useActiveManagedProfile } from "@/hooks/useActiveManagedProfile";
-import { useComparativeNotifications } from "@/hooks/useComparativeNotifications";
+import { useIntelligenceNotifications } from "@/hooks/useIntelligenceNotifications";
 import { useActivityFilterStore } from "@/stores/activityFilterStore";
 import { useQuery } from "@tanstack/react-query";
 import { getActivityModules } from "@/api/moduleApi";
-import { getIntelligenceAnomalySummary, getPilgoIntelligenceSettings } from "@/api/intelligenceApi";
+
 import { getActivities } from "@/api/activityApi";
 import { PREDEFINED_MODULES } from "@/data/staticData";
 import * as Icons from "lucide-react";
@@ -34,15 +34,15 @@ const superAdminNavItem = { key: "superadmin", to: "/superadmin", icon: Shield, 
 const navItems = [
   { key: "dashboard", to: "/", icon: LayoutDashboard, label: "Tableau de bord" },
   { key: "balances", to: "/balances", icon: Wallet, label: "Soldes" },
-  { key: "activities", to: "/activities", icon: Briefcase, label: "Activités" },
+  { key: "activities", to: "/activities", icon: Briefcase, label: "ActivitÃ©s" },
   { key: "modules", to: "/modules", icon: LayoutGrid, label: "Modules" },
-  { key: "incomes", to: "/incomes", icon: TrendingUp, label: "Entrées" },
+  { key: "incomes", to: "/incomes", icon: TrendingUp, label: "EntrÃ©es" },
   { key: "expenses", to: "/expenses", icon: TrendingDown, label: "Sorties" },
-  { key: "categories", to: "/categories", icon: Tag, label: "Catégories" },
+  { key: "categories", to: "/categories", icon: Tag, label: "CatÃ©gories" },
   { key: "budgets", to: "/budgets", icon: PiggyBank, label: "Budgets" },
-  { key: "loans", to: "/loans", icon: CreditCard, label: "Prêts" },
+  { key: "loans", to: "/loans", icon: CreditCard, label: "PrÃªts" },
   { key: "investments", to: "/investments", icon: ArrowLeftRight, label: "Investissements" },
-  { key: "settings", to: "/settings", icon: Settings, label: "Paramètres" },
+  { key: "settings", to: "/settings", icon: Settings, label: "ParamÃ¨tres" },
 ];
 
 function DynamicIcon({ name, ...props }: { name: string; size?: number; className?: string; style?: CSSProperties }) {
@@ -58,32 +58,15 @@ export default function Sidebar({
   onNavigate?: () => void;
 }) {
   const currentUser = getCurrentUser();
-  const currentUserId = getCurrentUserId();
+
   const isManagedProfile = Boolean(currentUser?.profileId);
   const isSuperAdminUser = currentUser?.role === "SUPERADMIN";
   const { data: managedProfile } = useActiveManagedProfile();
   const selectedActivityId = useActivityFilterStore((state) => state.selectedActivityId);
   const [collapsed, setCollapsed] = useState(false);
   const getModuleStatus = useModuleCatalogStore((s) => s.getModuleStatus);
-  const { data: intelligenceSettings } = useQuery({
-    queryKey: ["pilgo-intelligence", "settings", currentUserId],
-    queryFn: getPilgoIntelligenceSettings,
-    enabled: Boolean(currentUserId),
-    staleTime: 15_000,
-    refetchInterval: 300_000,
-  });
-  const { data: intelligenceSummary } = useQuery({
-    queryKey: ["pilgo-intelligence", "summary", currentUserId, selectedActivityId ?? "all"],
-    queryFn: () => getIntelligenceAnomalySummary(selectedActivityId ?? undefined),
-    enabled: Boolean(intelligenceSettings?.enabled),
-    staleTime: 30_000,
-    refetchInterval: 120_000,
-  });
-  // Notifications internes à Pilgo Intelligence : anomalies à traiter + alertes
-  // comparatives non lues (toutes activités).
-  const comparativeNotifications = useComparativeNotifications(Boolean(intelligenceSettings?.enabled));
-  const intelligenceBadgeCount =
-    (intelligenceSummary?.attentionCount ?? 0) + comparativeNotifications.unreadCount;
+  const intelligenceNotifications = useIntelligenceNotifications();
+  const intelligenceBadgeCount = intelligenceNotifications.totalUnreadCount;
   const location = useLocation();
   const isDrawer = mode === "drawer";
   const effectiveCollapsed = isDrawer ? false : collapsed;
@@ -169,7 +152,7 @@ export default function Sidebar({
   ]);
 
   const canViewIntelligence =
-    Boolean(intelligenceSettings?.enabled) &&
+    intelligenceNotifications.enabled &&
     (!isManagedProfile || (managedProfile?.menuAccess ?? []).includes("intelligence"));
 
   const visibleNavItems = useMemo(() => {
@@ -312,7 +295,7 @@ export default function Sidebar({
                     const firstMenuPath = module.menus[0]?.path ?? "stock";
                     const to = `/activities/${group.activity.id}/modules/${module.id}/${firstMenuPath}`;
                     const isActive = location.pathname.startsWith(`/activities/${group.activity.id}/modules/${module.id}`);
-                    const tooltip = effectiveCollapsed ? `${group.activity.name} · ${module.name}` : undefined;
+                    const tooltip = effectiveCollapsed ? `${group.activity.name} Â· ${module.name}` : undefined;
 
                     return (
                       <NavLink key={`${group.activity.id}-${module.id}`} to={to} onClick={onNavigate}>
@@ -352,3 +335,6 @@ export default function Sidebar({
     </aside>
   );
 }
+
+
+

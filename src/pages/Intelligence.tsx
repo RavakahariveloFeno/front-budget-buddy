@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+﻿import { useState } from "react";
 import {
   BrainCircuit,
   CalendarClock,
@@ -12,7 +12,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import ComparativePanel from "@/components/intelligence/comparative/ComparativePanel";
-import { useComparativeNotifications } from "@/hooks/useComparativeNotifications";
+import { useIntelligenceNotifications } from "@/hooks/useIntelligenceNotifications";
 import Header from "@/components/layout/Header";
 import AnomalyDetectionPanel from "@/components/intelligence/AnomalyDetectionPanel";
 import BehaviorPanel from "@/components/intelligence/BehaviorPanel";
@@ -23,20 +23,7 @@ import RecurringPanel from "@/components/intelligence/RecurringPanel";
 import SavingPanel from "@/components/intelligence/SavingPanel";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { getCurrentUserId } from "@/api/authApi";
-import {
-  getIntelligenceAnomalySummary,
-  getIntelligenceBehaviorSummary,
-  getIntelligenceForecastSummary,
-  getIntelligenceHealthSummary,
-  getIntelligenceRecurringSummary,
-  getIntelligenceSavingSummary,
-  getPilgoIntelligenceSettings,
-} from "@/api/intelligenceApi";
-import { useActivityFilterStore } from "@/stores/activityFilterStore";
 import { useNavigate } from "react-router-dom";
-
-const SUMMARY_REFETCH_INTERVAL_MS = 120_000;
 
 function TabBadge({ count }: { count: number }) {
   if (count <= 0) return null;
@@ -55,117 +42,18 @@ function TabBadge({ count }: { count: number }) {
 
 export default function Intelligence() {
   const navigate = useNavigate();
-  const selectedActivityId = useActivityFilterStore(
-    (state) => state.selectedActivityId,
-  );
-  const currentUserId = getCurrentUserId();
+  const [activeTab, setActiveTab] = useState("anomalies");
+  const notifications = useIntelligenceNotifications();
+  const moduleEnabled = notifications.enabled;
+  const settingsLoading = notifications.settingsLoading;
 
-  const settingsKey = ["pilgo-intelligence", "settings", currentUserId];
-  const { data: settings, isLoading: settingsLoading } = useQuery({
-    queryKey: settingsKey,
-    queryFn: getPilgoIntelligenceSettings,
-    enabled: Boolean(currentUserId),
-  });
 
-  const moduleEnabled = Boolean(settings?.enabled);
-
-  const anomalySummaryQuery = useQuery({
-    queryKey: [
-      "pilgo-intelligence",
-      "summary",
-      currentUserId,
-      selectedActivityId ?? "all",
-    ],
-    queryFn: () =>
-      getIntelligenceAnomalySummary(selectedActivityId ?? undefined),
-    enabled: Boolean(currentUserId) && moduleEnabled,
-    staleTime: 30_000,
-    refetchInterval: SUMMARY_REFETCH_INTERVAL_MS,
-  });
-
-  const forecastSummaryQuery = useQuery({
-    queryKey: [
-      "pilgo-intelligence",
-      "forecast-summary",
-      currentUserId,
-      selectedActivityId ?? "all",
-    ],
-    queryFn: () =>
-      getIntelligenceForecastSummary(selectedActivityId ?? undefined),
-    enabled: Boolean(currentUserId) && moduleEnabled,
-    staleTime: 30_000,
-    refetchInterval: SUMMARY_REFETCH_INTERVAL_MS,
-  });
-
-  const behaviorSummaryQuery = useQuery({
-    queryKey: [
-      "pilgo-intelligence",
-      "behavior-summary",
-      currentUserId,
-      selectedActivityId ?? "all",
-    ],
-    queryFn: () =>
-      getIntelligenceBehaviorSummary(selectedActivityId ?? undefined),
-    enabled: Boolean(currentUserId) && moduleEnabled,
-    staleTime: 30_000,
-    refetchInterval: SUMMARY_REFETCH_INTERVAL_MS,
-  });
-
-  const healthSummaryQuery = useQuery({
-    queryKey: [
-      "pilgo-intelligence",
-      "health-summary",
-      currentUserId,
-      selectedActivityId ?? "all",
-    ],
-    queryFn: () =>
-      getIntelligenceHealthSummary(selectedActivityId ?? undefined),
-    enabled: Boolean(currentUserId) && moduleEnabled,
-    staleTime: 30_000,
-    refetchInterval: SUMMARY_REFETCH_INTERVAL_MS,
-  });
-
-  const recurringSummaryQuery = useQuery({
-    queryKey: [
-      "pilgo-intelligence",
-      "recurring-summary",
-      currentUserId,
-      selectedActivityId ?? "all",
-    ],
-    queryFn: () =>
-      getIntelligenceRecurringSummary(selectedActivityId ?? undefined),
-    enabled: Boolean(currentUserId) && moduleEnabled,
-    staleTime: 30_000,
-    refetchInterval: SUMMARY_REFETCH_INTERVAL_MS,
-  });
-
-  const savingSummaryQuery = useQuery({
-    queryKey: [
-      "pilgo-intelligence",
-      "saving-summary",
-      currentUserId,
-      selectedActivityId ?? "all",
-    ],
-    queryFn: () =>
-      getIntelligenceSavingSummary(selectedActivityId ?? undefined),
-    enabled: Boolean(currentUserId) && moduleEnabled,
-    staleTime: 30_000,
-    refetchInterval: SUMMARY_REFETCH_INTERVAL_MS,
-  });
-
-  const anomalyAlertCount = anomalySummaryQuery.data?.attentionCount ?? 0;
-  const forecastAlertCount = forecastSummaryQuery.data?.alertCount ?? 0;
-  const behaviorAlertCount = behaviorSummaryQuery.data?.attentionCount ?? 0;
-  const healthAlertCount = healthSummaryQuery.data?.attentionCount ?? 0;
-  const recurringAlertCount = recurringSummaryQuery.data?.attentionCount ?? 0;
-  const savingAlertCount = savingSummaryQuery.data?.attentionCount ?? 0;
-  const comparativeNotifications = useComparativeNotifications(moduleEnabled);
 
   return (
     <div className="animate-fade-in">
       <Header
         title="Pilgo Intelligence"
-        subtitle="Analyses, prévisions et simulation de vos finances"
+        subtitle="Analyses, prÃ©visions et simulation de vos finances"
       />
 
       <div className="p-6 space-y-5">
@@ -175,9 +63,9 @@ export default function Intelligence() {
             style={{ color: "hsl(var(--muted-foreground))" }}
           >
             <LoaderCircle size={16} className="animate-spin" />
-            Chargement de Pilgo Intelligence…
+            Chargement de Pilgo Intelligenceâ€¦
           </div>
-        ) : !settings?.enabled ? (
+        ) : !moduleEnabled ? (
           <div
             className="rounded-2xl border p-6"
             style={{
@@ -201,8 +89,8 @@ export default function Intelligence() {
                   className="text-sm mt-1"
                   style={{ color: "hsl(var(--muted-foreground))" }}
                 >
-                  Ce module global analyse les dépenses de toutes vos activités.
-                  Vous pouvez l’activer depuis la page Modules.
+                  Ce module global analyse les dÃ©penses de toutes vos activitÃ©s.
+                  Vous pouvez lâ€™activer depuis la page Modules.
                 </p>
                 <Button className="mt-4" onClick={() => navigate("/modules")}>
                   Ouvrir les modules
@@ -211,7 +99,14 @@ export default function Intelligence() {
             </div>
           </div>
         ) : (
-          <Tabs defaultValue="anomalies" className="space-y-5">
+          <Tabs
+            value={activeTab}
+            onValueChange={(value) => {
+              setActiveTab(value);
+              notifications.markTabAsRead(value as "anomalies" | "forecast" | "behavior" | "health" | "recurring" | "saving" | "comparative");
+            }}
+            className="space-y-5"
+          >
             <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto rounded-xl border border-border bg-secondary p-1">
               <TabsTrigger
                 value="anomalies"
@@ -219,15 +114,15 @@ export default function Intelligence() {
               >
                 <ShieldAlert size={15} />
                 Anomalies
-                <TabBadge count={anomalyAlertCount} />
+                <TabBadge count={notifications.counts.anomalies} />
               </TabsTrigger>
               <TabsTrigger
                 value="forecast"
                 className="gap-2 whitespace-nowrap px-3 py-2 data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
               >
                 <TrendingUp size={15} />
-                Prévisions
-                <TabBadge count={forecastAlertCount} />
+                PrÃ©visions
+                <TabBadge count={notifications.counts.forecast} />
               </TabsTrigger>
               <TabsTrigger
                 value="behavior"
@@ -235,31 +130,31 @@ export default function Intelligence() {
               >
                 <Repeat size={15} />
                 Habitudes
-                <TabBadge count={behaviorAlertCount} />
+                <TabBadge count={notifications.counts.behavior} />
               </TabsTrigger>
               <TabsTrigger
                 value="health"
                 className="gap-2 whitespace-nowrap px-3 py-2 data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
               >
                 <HeartPulse size={15} />
-                Santé
-                <TabBadge count={healthAlertCount} />
+                SantÃ©
+                <TabBadge count={notifications.counts.health} />
               </TabsTrigger>
               <TabsTrigger
                 value="recurring"
                 className="gap-2 whitespace-nowrap px-3 py-2 data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
               >
                 <CalendarClock size={15} />
-                Récurrentes
-                <TabBadge count={recurringAlertCount} />
+                RÃ©currentes
+                <TabBadge count={notifications.counts.recurring} />
               </TabsTrigger>
               <TabsTrigger
                 value="saving"
                 className="gap-2 whitespace-nowrap px-3 py-2 data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
               >
                 <PiggyBank size={15} />
-                Épargne
-                <TabBadge count={savingAlertCount} />
+                Ã‰pargne
+                <TabBadge count={notifications.counts.saving} />
               </TabsTrigger>
               <TabsTrigger
                 value="simulation"
@@ -271,11 +166,11 @@ export default function Intelligence() {
               <TabsTrigger
                 value="comparative"
                 className="gap-2 whitespace-nowrap px-3 py-2 data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
-                title="Intelligence comparative et rentabilité des activités"
+                title="Intelligence comparative et rentabilitÃ© des activitÃ©s"
               >
                 <Scale size={15} />
-                Comparatif des activités
-                <TabBadge count={comparativeNotifications.unreadCount} />
+                Comparatif des activitÃ©s
+                <TabBadge count={notifications.counts.comparative} />
               </TabsTrigger>
             </TabsList>
 
@@ -307,8 +202,8 @@ export default function Intelligence() {
             </TabsContent>
             <TabsContent value="comparative" className="space-y-5">
               <ComparativePanel
-                unreadIds={comparativeNotifications.unreadIds}
-                onAlertsViewed={comparativeNotifications.markAsRead}
+                unreadIds={[]}
+                onAlertsViewed={() => notifications.markTabAsRead("comparative")}
               />
             </TabsContent>
           </Tabs>
@@ -317,3 +212,9 @@ export default function Intelligence() {
     </div>
   );
 }
+
+
+
+
+
+
