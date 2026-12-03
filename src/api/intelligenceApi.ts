@@ -1,4 +1,4 @@
-import { buildAuthHeaders } from './authApi';
+﻿import { buildAuthHeaders } from './authApi';
 
 const API_URL = `${import.meta.env.VITE_API_URL}/pilgo-intelligence`;
 
@@ -137,7 +137,7 @@ export interface IntelligenceAnomalySummary {
 }
 
 export type ForecastTrend = "UP" | "DOWN" | "STABLE";
-export type ForecastMethod = "AVERAGE" | "WEIGHTED_MOVING_AVERAGE" | "WMA_WITH_REGRESSION";
+export type ForecastMethod = "AVERAGE" | "WEIGHTED_MOVING_AVERAGE" | "WMA_WITH_REGRESSION" | "TENSORFLOW_JS";
 export type ForecastReliabilityLevel = "LOW" | "MEDIUM" | "HIGH";
 
 export interface IntelligenceForecastPoint {
@@ -849,8 +849,8 @@ export async function deleteIntelligenceBudgetSimulation(
 }
 
 // ---------------------------------------------------------------------------
-// Intelligence comparative et rentabilité des activités
-// (analyse toujours toutes les activités accessibles : aucun activityId)
+// Intelligence comparative et rentabilitÃ© des activitÃ©s
+// (analyse toujours toutes les activitÃ©s accessibles : aucun activityId)
 // ---------------------------------------------------------------------------
 
 export type ComparativePeriodType = 'MONTH' | 'QUARTER' | 'SEMESTER' | 'YEAR' | 'CUSTOM';
@@ -1176,3 +1176,4 @@ export async function simulateIntelligenceComparative(
   if (!response.ok) throw new Error(await readError(response));
   return response.json();
 }
+
