@@ -113,7 +113,7 @@ export default function Intelligence() {
                 className="gap-2 whitespace-nowrap px-3 py-2 data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
               >
                 <ShieldAlert size={15} />
-                Anomalies
+                Dépenses inhabituelles
                 <TabBadge count={notifications.counts.anomalies} />
               </TabsTrigger>
               <TabsTrigger
@@ -121,7 +121,7 @@ export default function Intelligence() {
                 className="gap-2 whitespace-nowrap px-3 py-2 data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
               >
                 <TrendingUp size={15} />
-                Prévisions
+                Prévisions de dépenses
                 <TabBadge count={notifications.counts.forecast} />
               </TabsTrigger>
               <TabsTrigger
@@ -129,7 +129,7 @@ export default function Intelligence() {
                 className="gap-2 whitespace-nowrap px-3 py-2 data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
               >
                 <Repeat size={15} />
-                Habitudes
+                Habitudes de dépense
                 <TabBadge count={notifications.counts.behavior} />
               </TabsTrigger>
               <TabsTrigger
@@ -137,7 +137,7 @@ export default function Intelligence() {
                 className="gap-2 whitespace-nowrap px-3 py-2 data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
               >
                 <HeartPulse size={15} />
-                Santé
+                Santé financière
                 <TabBadge count={notifications.counts.health} />
               </TabsTrigger>
               <TabsTrigger
@@ -145,7 +145,7 @@ export default function Intelligence() {
                 className="gap-2 whitespace-nowrap px-3 py-2 data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
               >
                 <CalendarClock size={15} />
-                Récurrentes
+                Dépenses récurrentes
                 <TabBadge count={notifications.counts.recurring} />
               </TabsTrigger>
               <TabsTrigger
@@ -153,7 +153,7 @@ export default function Intelligence() {
                 className="gap-2 whitespace-nowrap px-3 py-2 data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
               >
                 <PiggyBank size={15} />
-                Épargne
+                Capacité d’épargne
                 <TabBadge count={notifications.counts.saving} />
               </TabsTrigger>
               <TabsTrigger
@@ -161,7 +161,7 @@ export default function Intelligence() {
                 className="gap-2 whitespace-nowrap px-3 py-2 data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
               >
                 <SlidersHorizontal size={15} />
-                Simulation
+                Simulation de budget
               </TabsTrigger>
               <TabsTrigger
                 value="comparative"
