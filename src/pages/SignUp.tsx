@@ -111,7 +111,7 @@ export default function SignUp() {
             </div>
           </div>
 
-          <p className="text-white/40 text-sm">© 2026 Pilgo — Gestion d'entreprise modulaire</p>
+          <p className="text-white/40 text-sm">© 2026 Pilgo — Pilotage financier intelligent</p>
         </div>
       </div>
 

@@ -109,7 +109,7 @@ export default function Sidebar({
         {!effectiveCollapsed && (
           <div className="animate-fade-in overflow-hidden min-w-0">
             <p className="font-display font-bold text-sm" style={{ color: "hsl(var(--sidebar-accent-foreground))" }}>Pilgo</p>
-            <p className="text-[10px] whitespace-nowrap leading-tight" style={{ color: "hsl(var(--sidebar-foreground))" }}>Gestion d'entreprise modulaire</p>
+            <p className="text-[10px] whitespace-nowrap leading-tight" style={{ color: "hsl(var(--sidebar-foreground))" }}>Pilotage financier intelligent</p>
           </div>
         )}
       </div>
