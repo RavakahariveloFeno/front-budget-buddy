@@ -16,6 +16,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { useToast } from "@/hooks/use-toast";
 import { createClient, createFacture, createProduit, deleteFacture, getClients, getFactures, getProduits, linkAllInvoicesIncome, linkInvoiceIncome, updateFacture } from "@/api/saleApi";
 import type { FacturePayload } from "@/api/saleApi";
+import { createCategory, getCategories, NO_CATEGORY_VALUE, sortCategoriesByName, toCategoryOptions } from "@/api/categoryApi";
+import CategoryForm from "@/components/forms/CategoryForm";
+import type { Category } from "@/data/staticData";
 
 function clientNom(id: string, clients: Client[]) { return id ? (clients.find((c) => c.id === id)?.nom ?? "—") : "Sans client"; }
 function produitNom(id: string, produits: Produit[]) { return produits.find((p) => p.id === id)?.nom ?? "—"; }
@@ -68,6 +71,9 @@ export default function FacturesPage() {
   const [newProdRef, setNewProdRef] = useState("");
   const [newProdPrixAchat, setNewProdPrixAchat] = useState("");
   const [newProdPrixVente, setNewProdPrixVente] = useState("");
+  const [newProdCategorie, setNewProdCategorie] = useState(NO_CATEGORY_VALUE);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [categoryFormOpen, setCategoryFormOpen] = useState(false);
 
   const [numero, setNumero] = useState("");
   const [clientId, setClientId] = useState("");
@@ -92,6 +98,11 @@ export default function FacturesPage() {
       .then(setProduits)
       .catch(() => {
         toast({ title: "Impossible de charger les produits", variant: "destructive" });
+      });
+    getCategories()
+      .then((items) => setCategories(sortCategoriesByName(items)))
+      .catch(() => {
+        toast({ title: "Impossible de charger les categories", variant: "destructive" });
       });
   }, [activityId, toast]);
 
@@ -281,6 +292,7 @@ export default function FacturesPage() {
                 placeholder="Choisir un produit"
                 onAddClick={() => {
                   setProduitFormOpen(true);
+                  setNewProdCategorie(NO_CATEGORY_VALUE);
                   setNewProdNom("");
                   setNewProdRef("");
                   setNewProdPrixAchat("");
@@ -452,7 +464,7 @@ export default function FacturesPage() {
           e.preventDefault();
           if (!activityId) return;
           try {
-            const created = await createProduit({ activityId }, { nom: newProdNom, reference: newProdRef, prixAchat: +newProdPrixAchat, prixVente: +newProdPrixVente, categorie: "" });
+            const created = await createProduit({ activityId }, { nom: newProdNom, reference: newProdRef, prixAchat: +newProdPrixAchat, prixVente: +newProdPrixVente, categorieId: newProdCategorie === NO_CATEGORY_VALUE ? null : newProdCategorie });
             setProduits((prev) => [...prev, created]);
             setProduitFormOpen(false);
             toast({ title: "Produit ajouté" });
@@ -462,6 +474,13 @@ export default function FacturesPage() {
         }} className="space-y-4">
           <FormFieldInput label="Nom" id="new-prod-nom" value={newProdNom} onChange={setNewProdNom} placeholder="Ex: Riz 50kg" required />
           <FormFieldInput label="Référence" id="new-prod-ref" value={newProdRef} onChange={setNewProdRef} placeholder="Ex: RIZ-050" />
+          <SelectField
+            label="Categorie"
+            value={newProdCategorie}
+            onValueChange={setNewProdCategorie}
+            options={toCategoryOptions(categories)}
+            onAddClick={() => setCategoryFormOpen(true)}
+          />
           <div className="grid grid-cols-2 gap-3">
             <FormFieldInput label="Prix d'achat" id="new-prod-pa" type="number" value={newProdPrixAchat} onChange={setNewProdPrixAchat} min="0" required />
             <FormFieldInput label="Prix de vente" id="new-prod-pv" type="number" value={newProdPrixVente} onChange={setNewProdPrixVente} min="0" required />
@@ -469,6 +488,17 @@ export default function FacturesPage() {
           <Button type="submit" className="w-full">Ajouter</Button>
         </form>
       </FormDialog>
+      <CategoryForm
+        open={categoryFormOpen}
+        onOpenChange={setCategoryFormOpen}
+        onCreate={async (payload) => {
+          const created = await createCategory(payload);
+          setCategories((prev) => sortCategoriesByName([...prev, created]));
+          setNewProdCategorie(created.id);
+          setCategoryFormOpen(false);
+        }}
+        onUpdate={async () => {}}
+      />
     </div>
   );
 }

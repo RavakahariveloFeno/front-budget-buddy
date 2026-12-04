@@ -8,6 +8,8 @@ export interface Produit {
   reference: string;
   prixAchat: number;
   prixVente: number;
+  /** Catégorie globale (partagée avec les dépenses). */
+  categorieId: string;
   categorie: string;
 }
 
@@ -55,12 +57,12 @@ export interface Facture {
 
 // ── Static produits ──
 export const STATIC_PRODUITS: Produit[] = [
-  { id: "p1", nom: "Riz 50kg", reference: "RIZ-050", prixAchat: 85000, prixVente: 105000, categorie: "Alimentaire" },
-  { id: "p2", nom: "Huile 5L", reference: "HUI-005", prixAchat: 22000, prixVente: 28000, categorie: "Alimentaire" },
-  { id: "p3", nom: "Sucre 1kg", reference: "SUC-001", prixAchat: 4500, prixVente: 6000, categorie: "Alimentaire" },
-  { id: "p4", nom: "Savon lessive", reference: "SAV-001", prixAchat: 3000, prixVente: 4500, categorie: "Ménage" },
-  { id: "p5", nom: "Cahier 200p", reference: "CAH-200", prixAchat: 2000, prixVente: 3500, categorie: "Fourniture" },
-  { id: "p6", nom: "Stylo BIC", reference: "STY-BIC", prixAchat: 500, prixVente: 1000, categorie: "Fourniture" },
+  { id: "p1", nom: "Riz 50kg", reference: "RIZ-050", prixAchat: 85000, prixVente: 105000, categorieId: "", categorie: "Alimentaire" },
+  { id: "p2", nom: "Huile 5L", reference: "HUI-005", prixAchat: 22000, prixVente: 28000, categorieId: "", categorie: "Alimentaire" },
+  { id: "p3", nom: "Sucre 1kg", reference: "SUC-001", prixAchat: 4500, prixVente: 6000, categorieId: "", categorie: "Alimentaire" },
+  { id: "p4", nom: "Savon lessive", reference: "SAV-001", prixAchat: 3000, prixVente: 4500, categorieId: "", categorie: "Ménage" },
+  { id: "p5", nom: "Cahier 200p", reference: "CAH-200", prixAchat: 2000, prixVente: 3500, categorieId: "", categorie: "Fourniture" },
+  { id: "p6", nom: "Stylo BIC", reference: "STY-BIC", prixAchat: 500, prixVente: 1000, categorieId: "", categorie: "Fourniture" },
 ];
 
 // ── Static stock ──

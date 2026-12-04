@@ -12,14 +12,17 @@ import FormFieldInput from "@/components/dialogs/FormField";
 import SelectField from "@/components/dialogs/SelectField";
 import DeleteConfirmDialog from "@/components/dialogs/DeleteConfirmDialog";
 import { useToast } from "@/hooks/use-toast";
-import { createProduit, createProductCategory, deleteProduit, getProductCategories, getProduits, updateProduit } from "@/api/saleApi";
-import type { ProductCategoryOption } from "@/api/saleApi";
+import { createProduit, deleteProduit, getProduits, updateProduit } from "@/api/saleApi";
+import { createCategory, getCategories, NO_CATEGORY_VALUE, sortCategoriesByName, toCategoryOptions } from "@/api/categoryApi";
+import CategoryForm from "@/components/forms/CategoryForm";
+import type { Category } from "@/data/staticData";
 
 export default function ProduitsPage() {
   const { toast } = useToast();
   const { activityId } = useParams<{ activityId: string }>();
   const [produits, setProduits] = useState<Produit[]>([]);
-  const [productCategories, setProductCategories] = useState<ProductCategoryOption[]>([]);
+  const [productCategories, setProductCategories] = useState<Category[]>([]);
+  const [categoryFormOpen, setCategoryFormOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [editing, setEditing] = useState<Produit | null>(null);
@@ -28,16 +31,14 @@ export default function ProduitsPage() {
   const [reference, setReference] = useState("");
   const [prixAchat, setPrixAchat] = useState("");
   const [prixVente, setPrixVente] = useState("");
-  const [categorie, setCategorie] = useState("");
-  const [categoryFormOpen, setCategoryFormOpen] = useState(false);
-  const [newCategoryName, setNewCategoryName] = useState("");
+  const [categorieId, setCategorieId] = useState(NO_CATEGORY_VALUE);
 
   useEffect(() => {
     if (!activityId) return;
-    Promise.all([getProduits({ activityId }), getProductCategories({ activityId })])
+    Promise.all([getProduits({ activityId }), getCategories()])
       .then(([products, categories]) => {
         setProduits(products);
-        setProductCategories(categories);
+        setProductCategories(sortCategoriesByName(categories));
       })
       .catch(() => {
         toast({ title: "Impossible de charger les donnees", variant: "destructive" });
@@ -50,7 +51,7 @@ export default function ProduitsPage() {
     setReference("");
     setPrixAchat("");
     setPrixVente("");
-    setCategorie("");
+    setCategorieId(NO_CATEGORY_VALUE);
     setFormOpen(true);
   };
 
@@ -60,17 +61,19 @@ export default function ProduitsPage() {
     setReference(p.reference);
     setPrixAchat(String(p.prixAchat));
     setPrixVente(String(p.prixVente));
-    setCategorie(p.categorie);
+    setCategorieId(p.categorieId || NO_CATEGORY_VALUE);
     setFormOpen(true);
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!categorie) {
-      toast({ title: "Veuillez selectionner une categorie", variant: "destructive" });
-      return;
-    }
-    const data = { nom, reference, prixAchat: +prixAchat, prixVente: +prixVente, categorie };
+    const data = {
+      nom,
+      reference,
+      prixAchat: +prixAchat,
+      prixVente: +prixVente,
+      categorieId: categorieId === NO_CATEGORY_VALUE ? null : categorieId,
+    };
     if (!activityId) return;
 
     try {
@@ -81,8 +84,6 @@ export default function ProduitsPage() {
       } else {
         const created = await createProduit({ activityId }, data);
         setProduits((prev) => [...prev, created]);
-        const categories = await getProductCategories({ activityId });
-        setProductCategories(categories);
         toast({ title: "Produit ajoute" });
       }
       setFormOpen(false);
@@ -110,16 +111,12 @@ export default function ProduitsPage() {
   };
 
   const totalMarge = produits.reduce((s, p) => s + (p.prixVente - p.prixAchat), 0);
-  const categoryNames = new Set(productCategories.map((category) => category.name));
-  if (categorie && !categoryNames.has(categorie)) {
-    categoryNames.add(categorie);
-  }
-  const categoryOptions = Array.from(categoryNames)
-    .sort((a, b) => a.localeCompare(b))
-    .map((name) => ({
-      value: name,
-      label: name,
-    }));
+  const categoryOptions = toCategoryOptions(productCategories);
+  const categoryLabel = (p: Produit) => {
+    const category = productCategories.find((item) => item.id === p.categorieId);
+    if (category) return `${category.icon || ""} ${category.name}`.trim();
+    return p.categorie || "—";
+  };
 
   return (
     <div className="animate-fade-in">
@@ -147,7 +144,7 @@ export default function ProduitsPage() {
                   Categories
                 </p>
                 <p className="text-xl font-bold" style={{ color: "hsl(var(--foreground))" }}>
-                  {new Set(produits.map((p) => p.categorie)).size}
+                  {new Set(produits.map((p) => p.categorieId).filter(Boolean)).size}
                 </p>
               </div>
             </div>
@@ -197,7 +194,7 @@ export default function ProduitsPage() {
                   <TableCell className="font-medium" style={{ color: "hsl(var(--foreground))" }}>
                     {p.nom}
                   </TableCell>
-                  <TableCell style={{ color: "hsl(var(--muted-foreground))" }}>{p.categorie}</TableCell>
+                  <TableCell style={{ color: "hsl(var(--muted-foreground))" }}>{categoryLabel(p)}</TableCell>
                   <TableCell style={{ color: "hsl(var(--muted-foreground))" }}>{formatCurrency(p.prixAchat)}</TableCell>
                   <TableCell style={{ color: "hsl(var(--foreground))" }}>{formatCurrency(p.prixVente)}</TableCell>
                   <TableCell style={{ color: "hsl(var(--chart-2))" }}>{formatCurrency(p.prixVente - p.prixAchat)}</TableCell>
@@ -230,11 +227,10 @@ export default function ProduitsPage() {
           <FormFieldInput label="Reference" id="reference" value={reference} onChange={setReference} placeholder="Ex: RIZ-050" />
           <SelectField
             label="Categorie"
-            value={categorie}
-            onValueChange={setCategorie}
+            value={categorieId}
+            onValueChange={setCategorieId}
             options={categoryOptions}
-            placeholder={categoryOptions.length ? "Selectionner une categorie" : "Aucune categorie disponible"}
-            onAddClick={() => { setNewCategoryName(""); setCategoryFormOpen(true); }}
+            onAddClick={() => setCategoryFormOpen(true)}
           />
           <div className="grid grid-cols-2 gap-3">
             <FormFieldInput label="Prix d'achat" id="prixAchat" type="number" value={prixAchat} onChange={setPrixAchat} min="0" required />
@@ -252,25 +248,17 @@ export default function ProduitsPage() {
         title="Supprimer ce produit ?"
         description="Cette action est irreversible."
       />
-
-      <FormDialog open={categoryFormOpen} onOpenChange={setCategoryFormOpen} title="Nouvelle catégorie">
-        <form onSubmit={async (e) => {
-          e.preventDefault();
-          if (!activityId) return;
-          try {
-            const created = await createProductCategory({ activityId }, newCategoryName);
-            setProductCategories((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
-            setCategorie(created.name);
-            setCategoryFormOpen(false);
-            toast({ title: "Catégorie ajoutée" });
-          } catch {
-            toast({ title: "Erreur lors de l'ajout", variant: "destructive" });
-          }
-        }} className="space-y-4">
-          <FormFieldInput label="Nom" id="new-cat-name" value={newCategoryName} onChange={setNewCategoryName} placeholder="Ex: Alimentaire" required />
-          <Button type="submit" className="w-full">Ajouter</Button>
-        </form>
-      </FormDialog>
+      <CategoryForm
+        open={categoryFormOpen}
+        onOpenChange={setCategoryFormOpen}
+        onCreate={async (payload) => {
+          const created = await createCategory(payload);
+          setProductCategories((prev) => sortCategoriesByName([...prev, created]));
+          setCategorieId(created.id);
+          setCategoryFormOpen(false);
+        }}
+        onUpdate={async () => {}}
+      />
     </div>
   );
 }

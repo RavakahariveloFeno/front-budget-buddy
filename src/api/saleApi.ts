@@ -37,10 +37,7 @@ function getContext(params: SaleContextParams): { userId: string; activityId: st
 // ── Mapping helpers ────────────────────────────────────────
 
 function mapProduit(data: any): Produit {
-  const categoryName =
-    data?.productCategory && typeof data.productCategory === "object"
-      ? String(data.productCategory.name ?? "")
-      : String(data.category ?? "");
+  const category = data?.category && typeof data.category === "object" ? data.category : null;
 
   return {
     id: String(data.id ?? ""),
@@ -48,7 +45,8 @@ function mapProduit(data: any): Produit {
     reference: String(data.reference ?? ""),
     prixAchat: Number(data.purchasePrice ?? 0),
     prixVente: Number(data.salePrice ?? 0),
-    categorie: categoryName,
+    categorie: category ? String(category.name ?? "") : "",
+    categorieId: category ? String(category.id ?? "") : String(data?.categoryId ?? ""),
   };
 }
 
@@ -118,12 +116,8 @@ export interface ProduitPayload {
   reference: string;
   prixAchat: number;
   prixVente: number;
-  categorie: string;
-}
-
-export interface ProductCategoryOption {
-  id: string;
-  name: string;
+  /** Catégorie globale (modèle Category) ; null = aucune catégorie. */
+  categorieId: string | null;
 }
 
 export async function getProduits(params: SaleContextParams): Promise<Produit[]> {
@@ -137,76 +131,6 @@ export async function getProduits(params: SaleContextParams): Promise<Produit[]>
   return data.map((item) => mapProduit(item));
 }
 
-export async function getProductCategories(params: SaleContextParams): Promise<ProductCategoryOption[]> {
-  const { userId, activityId } = getContext(params);
-  const response = await fetch(`${SALE_API_URL}/product-categories?userId=${userId}&activityId=${activityId}`, {
-    headers: buildAuthHeaders(),
-  });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const data: unknown = await response.json();
-  if (!Array.isArray(data)) return [];
-  return data.map((record: any) => ({
-    id: String(record.id ?? ""),
-    name: String(record.name ?? ""),
-  })).filter((item) => item.id && item.name);
-}
-
-export async function createProductCategory(
-  params: SaleContextParams,
-  name: string,
-): Promise<ProductCategoryOption> {
-  const { userId, activityId } = getContext(params);
-  const response = await fetch(`${SALE_API_URL}/product-categories`, {
-    method: "POST",
-    headers: buildAuthHeaders(true),
-    body: JSON.stringify({
-      name,
-      userId,
-      activityId,
-    }),
-  });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const data: any = await response.json();
-  return {
-    id: String(data.id ?? ""),
-    name: String(data.name ?? ""),
-  };
-}
-
-export async function updateProductCategory(
-  params: SaleContextParams,
-  id: string,
-  name: string,
-): Promise<ProductCategoryOption> {
-  const { userId } = getContext(params);
-  const response = await fetch(`${SALE_API_URL}/product-categories/${id}`, {
-    method: "PATCH",
-    headers: buildAuthHeaders(true),
-    body: JSON.stringify({
-      name,
-      userId,
-    }),
-  });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const data: any = await response.json();
-  return {
-    id: String(data.id ?? ""),
-    name: String(data.name ?? ""),
-  };
-}
-
-export async function deleteProductCategory(
-  params: SaleContextParams,
-  id: string,
-): Promise<void> {
-  const { userId } = getContext(params);
-  const response = await fetch(`${SALE_API_URL}/product-categories/${id}?userId=${userId}`, {
-    method: "DELETE",
-    headers: buildAuthHeaders(),
-  });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-}
-
 export async function createProduit(params: SaleContextParams, payload: ProduitPayload): Promise<Produit> {
   const { userId, activityId } = getContext(params);
   const response = await fetch(`${SALE_API_URL}/products`, {
@@ -217,7 +141,7 @@ export async function createProduit(params: SaleContextParams, payload: ProduitP
       reference: payload.reference,
       purchasePrice: payload.prixAchat,
       salePrice: payload.prixVente,
-      category: payload.categorie,
+      categoryId: payload.categorieId || undefined,
       userId,
       activityId,
     }),
@@ -241,7 +165,7 @@ export async function updateProduit(
       reference: payload.reference,
       purchasePrice: payload.prixAchat,
       salePrice: payload.prixVente,
-      category: payload.categorie,
+      categoryId: payload.categorieId || null,
       userId,
     }),
   });
