@@ -28,25 +28,6 @@ import FacturesPage from "@/pages/modules/sale-management/FacturesPage";
 import ProduitsPage from "@/pages/modules/sale-management/ProduitsPage";
 import ClientsPage from "@/pages/modules/sale-management/ClientsPage";
 
-// ── Comptabilité ──
-import JournalPage from "@/pages/modules/accounting-management/JournalPage";
-import PlanComptablePage from "@/pages/modules/accounting-management/PlanComptablePage";
-import BilanPage from "@/pages/modules/accounting-management/BilanPage";
-import TresoreriePage from "@/pages/modules/accounting-management/TresoreriePage";
-import StaticAccountingPage from "@/pages/modules/accounting-management/StaticAccountingPage";
-
-// ── Paie ──
-import EmployesPage from "@/pages/modules/payroll-management/EmployesPage";
-import FichesPaiePage from "@/pages/modules/payroll-management/FichesPaiePage";
-import ChargesPage from "@/pages/modules/payroll-management/ChargesPage";
-import CongesPage from "@/pages/modules/payroll-management/CongesPage";
-
-// ── Trésorerie ──
-import EncaissementsPage from "@/pages/modules/cash-management/EncaissementsPage";
-import DecaissementsPage from "@/pages/modules/cash-management/DecaissementsPage";
-import PrevisionsPage from "@/pages/modules/cash-management/PrevisionsPage";
-import RapportsPage from "@/pages/modules/cash-management/RapportsPage";
-
 // ── Calendrier ──
 import AgendaPage from "@/pages/modules/calendar-management/AgendaPage";
 import AutomationsPage from "@/pages/modules/calendar-management/AutomationsPage";
@@ -59,42 +40,6 @@ const PAGE_MAP: Record<string, React.ComponentType> = {
   factures: FacturesPage,
   produits: ProduitsPage,
   clients: ClientsPage,
-  // Comptabilité
-  journal: JournalPage,
-  "plan-comptable": PlanComptablePage,
-  balance: StaticAccountingPage,
-  bilan: BilanPage,
-  tresorerie: TresoreriePage,
-  "centres-cout": StaticAccountingPage,
-  projets: StaticAccountingPage,
-  repartition: StaticAccountingPage,
-  rentabilite: StaticAccountingPage,
-  "tva-collectee": StaticAccountingPage,
-  "tva-deductible": StaticAccountingPage,
-  declarations: StaticAccountingPage,
-  "rapports-fiscaux": StaticAccountingPage,
-  facturation: StaticAccountingPage,
-  creances: StaticAccountingPage,
-  "reglements-clients": StaticAccountingPage,
-  relances: StaticAccountingPage,
-  "bons-commande": StaticAccountingPage,
-  dettes: StaticAccountingPage,
-  "factures-fournisseurs": StaticAccountingPage,
-  paiements: StaticAccountingPage,
-  acquisitions: StaticAccountingPage,
-  amortissements: StaticAccountingPage,
-  cessions: StaticAccountingPage,
-  vnc: StaticAccountingPage,
-  // Paie
-  employes: EmployesPage,
-  "fiches-paie": FichesPaiePage,
-  charges: ChargesPage,
-  conges: CongesPage,
-  // Trésorerie
-  encaissements: EncaissementsPage,
-  decaissements: DecaissementsPage,
-  previsions: PrevisionsPage,
-  rapports: RapportsPage,
   // Calendrier
   agenda: AgendaPage,
   automatisations: AutomationsPage,
@@ -244,7 +189,6 @@ export default function ModuleMenuPage() {
           <DynamicIcon name={module.icon} size={16} style={{ color: `hsl(var(--${module.color}))` }} />
           <span className="text-sm font-semibold truncate" style={{ color: "hsl(var(--foreground))" }}>{module.name}</span>
           <div className="flex items-center gap-2 ml-auto flex-shrink-0">
-            {moduleId?.startsWith("mod-comptabilite-") && <span className="badge-warning text-[10px]">En cours</span>}
             {moduleId === "mod-vente" && <span className="badge-income text-[10px]">Disponible</span>}
           </div>
         </div>

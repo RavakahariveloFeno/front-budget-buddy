@@ -111,7 +111,6 @@ export default function ActivityDetail() {
 }
 
 function ModuleCard({ module, activityId }: { module: AppModule; activityId: string }) {
-  const isAccounting = module.id.startsWith("mod-comptabilite-");
   const isSaleManagement = module.id === "mod-vente";
   return (
     <div className="stat-card">
@@ -125,7 +124,6 @@ function ModuleCard({ module, activityId }: { module: AppModule; activityId: str
               {module.name}
             </p>
             <div className="flex items-center gap-2 flex-shrink-0">
-              {isAccounting && <span className="badge-warning text-[10px]">En cours</span>}
               {isSaleManagement && <span className="badge-income text-[10px]">Disponible</span>}
             </div>
           </div>

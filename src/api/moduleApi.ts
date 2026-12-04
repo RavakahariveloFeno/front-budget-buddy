@@ -3,43 +3,20 @@ import { LOCAL_ONLY_MODULE_IDS, useLocalModuleLinksStore } from "@/stores/localM
 
 const ACTIVITY_API_URL = `${import.meta.env.VITE_API_URL}/activity`;
 
-export type BackendModuleType =
-  | "SALE_MANAGEMENT"
-  | "CALENDAR_AUTOMATION"
-  | "GANTT"
-  | "PAYROLL"
-  | "ACCOUNTING"
-  | "CASH_MANAGEMENT";
+export type BackendModuleType = "SALE_MANAGEMENT" | "CALENDAR_AUTOMATION" | "GANTT";
 
 // Mapping entre les IDs de PREDEFINED_MODULES et les enums backend
 const MODULE_ID_TO_TYPE: Record<string, BackendModuleType> = {
   "mod-vente": "SALE_MANAGEMENT",
   "mod-calendrier": "CALENDAR_AUTOMATION",
   "mod-gantt": "GANTT",
-  "mod-paie": "PAYROLL",
-  "mod-comptabilite-generale": "ACCOUNTING",
-  "mod-comptabilite-analytique": "ACCOUNTING",
-  "mod-comptabilite-fiscale": "ACCOUNTING",
-  "mod-comptabilite-client": "ACCOUNTING",
-  "mod-comptabilite-fournisseur": "ACCOUNTING",
-  "mod-comptabilite-immobilisations": "ACCOUNTING",
-  "mod-tresorerie": "CASH_MANAGEMENT",
 };
 
-const MODULE_TYPE_TO_IDS: Record<BackendModuleType, string[]> = {
+// Indexé par string : le backend peut encore renvoyer d'anciens types (PAYROLL, ACCOUNTING), ignorés ici.
+const MODULE_TYPE_TO_IDS: Record<string, string[]> = {
   SALE_MANAGEMENT: ["mod-vente"],
   CALENDAR_AUTOMATION: ["mod-calendrier"],
   GANTT: ["mod-gantt"],
-  PAYROLL: ["mod-paie"],
-  ACCOUNTING: [
-    "mod-comptabilite-generale",
-    "mod-comptabilite-analytique",
-    "mod-comptabilite-fiscale",
-    "mod-comptabilite-client",
-    "mod-comptabilite-fournisseur",
-    "mod-comptabilite-immobilisations",
-  ],
-  CASH_MANAGEMENT: ["mod-tresorerie"],
 };
 
 export function mapModuleIdsToTypes(ids: string[]): BackendModuleType[] {
