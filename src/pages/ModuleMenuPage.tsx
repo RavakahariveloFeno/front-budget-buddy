@@ -1,12 +1,21 @@
 import { useEffect } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams, Link } from "react-router-dom";
 import { ArrowLeft, LayoutGrid } from "lucide-react";
 import * as Icons from "lucide-react";
 import Header from "@/components/layout/Header";
 import { PREDEFINED_MODULES } from "@/data/staticData";
 import { getCurrentUser } from "@/api/authApi";
 import { useActiveManagedProfile } from "@/hooks/useActiveManagedProfile";
-import { useActivityFilterStore } from "@/stores/activityFilterStore";
+import ActivityScopeSwitcher from "@/components/layout/ActivityScopeSwitcher";
+import { useModuleActivities } from "@/hooks/useModuleActivities";
+import { useModuleNavigationStore } from "@/stores/moduleNavigationStore";
+import { useScopeActivities } from "@/hooks/useScopeActivities";
+import { ModuleScopeContext } from "@/pages/modules/moduleScope";
+
+/** Seul le module Calendrier propose la vue « Toutes les activités ». */
+const CALENDAR_MODULE_ID = "mod-calendrier";
+const ALL_SCOPE_PARAM = "all";
+const ALL_ACTIVITIES_OPTION_ID = "__all_activities__";
 import {
   getModuleStatusLabel,
   isModuleBlockedByStatus,
@@ -102,17 +111,59 @@ function DynamicIcon({ name, ...props }: { name: string; size?: number; classNam
 export default function ModuleMenuPage() {
   const { activityId, moduleId, menuPath } = useParams<{ activityId: string; moduleId: string; menuPath: string }>();
   const navigate = useNavigate();
-  const setSelectedActivityId = useActivityFilterStore((s) => s.setSelectedActivityId);
   const currentUser = getCurrentUser();
   const isManagedProfile = Boolean(currentUser?.profileId);
   const { data: managedProfile, isLoading: isLoadingManagedProfile } = useActiveManagedProfile();
   const getModuleStatus = useModuleCatalogStore((s) => s.getModuleStatus);
 
-  useEffect(() => {
-    if (activityId && moduleId !== "mod-calendrier") {
-      setSelectedActivityId(activityId);
+  // Activités (dans le filtre du header) qui utilisent ce module. Le filtre du
+  // header n'est jamais modifié : on navigue entre activités via la barre.
+  const { getModuleActivities, isLoading: moduleActivitiesLoading } = useModuleActivities();
+  const moduleActivities = getModuleActivities(moduleId);
+  const activityInScope = moduleActivities.some((activity) => activity.id === activityId);
+  const rememberActivity = useModuleNavigationStore((s) => s.rememberActivity);
+
+  // Exception Calendrier : option « Toutes » en fin de barre, uniquement quand
+  // le header est lui-même sur « Toutes les activités ».
+  const [searchParams] = useSearchParams();
+  const { allActivitiesSelected } = useScopeActivities();
+  const allOptionAvailable = moduleId === CALENDAR_MODULE_ID && allActivitiesSelected;
+  const scopeParam = searchParams.get("scope");
+  const showAllScope = allOptionAvailable && scopeParam === ALL_SCOPE_PARAM;
+  const scopeQuery = showAllScope ? `?scope=${ALL_SCOPE_PARAM}` : "";
+
+  const goToActivity = (nextActivityId: string, replace = false) => {
+    navigate(`/activities/${nextActivityId}/modules/${moduleId}/${menuPath}`, { replace });
+  };
+
+  const handleScopeChange = (nextId: string) => {
+    if (nextId === ALL_ACTIVITIES_OPTION_ID) {
+      navigate(`/activities/${activityId}/modules/${moduleId}/${menuPath}?scope=${ALL_SCOPE_PARAM}`);
+      return;
     }
-  }, [activityId, moduleId, setSelectedActivityId]);
+    goToActivity(nextId);
+  };
+
+  // « Toutes » demandé alors que le header filtre une activité : on retire l'option.
+  useEffect(() => {
+    if (scopeParam === ALL_SCOPE_PARAM && !allOptionAvailable) {
+      navigate(`/activities/${activityId}/modules/${moduleId}/${menuPath}`, { replace: true });
+    }
+  }, [activityId, allOptionAvailable, menuPath, moduleId, navigate, scopeParam]);
+
+  useEffect(() => {
+    if (moduleId && activityId && activityInScope) {
+      rememberActivity(moduleId, activityId);
+    }
+  }, [activityId, activityInScope, moduleId, rememberActivity]);
+
+  // L'activité de l'URL n'est plus dans le filtre du header (ou n'utilise pas
+  // le module) : on bascule sur la première activité concernée.
+  const fallbackActivityId = moduleActivities[0]?.id;
+  useEffect(() => {
+    if (moduleActivitiesLoading || activityInScope || !fallbackActivityId) return;
+    navigate(`/activities/${fallbackActivityId}/modules/${moduleId}/${menuPath}`, { replace: true });
+  }, [activityInScope, fallbackActivityId, menuPath, moduleActivitiesLoading, moduleId, navigate]);
 
   const module = PREDEFINED_MODULES.find((m) => m.id === moduleId);
   const menu = module?.menus.find((m) => m.path === menuPath);
@@ -161,6 +212,28 @@ export default function ModuleMenuPage() {
     );
   }
 
+  if (!moduleActivitiesLoading && moduleActivities.length === 0) {
+    return (
+      <div className="animate-fade-in">
+        <Header title={module.name} subtitle="Module" />
+        <div className="p-6">
+          <div className="stat-card text-center py-12">
+            <DynamicIcon name={module.icon} size={40} className="mx-auto mb-3" style={{ color: `hsl(var(--${module.color}))` }} />
+            <p className="font-display font-semibold" style={{ color: "hsl(var(--foreground))" }}>
+              Aucune activité sélectionnée n'utilise ce module
+            </p>
+            <p className="text-sm mt-2 max-w-md mx-auto" style={{ color: "hsl(var(--muted-foreground))" }}>
+              Changez le filtre d'activité en haut de page, ou activez {module.name} sur une activité depuis la page Modules.
+            </p>
+            <Link to="/modules" className="inline-block mt-5 text-sm font-medium" style={{ color: "hsl(var(--primary))" }}>
+              Ouvrir les modules
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const PageComponent = PAGE_MAP[menuPath!];
 
   return (
@@ -177,6 +250,34 @@ export default function ModuleMenuPage() {
         </div>
       </div>
 
+      {/* Activités utilisant ce module (le filtre du header reste inchangé) */}
+      {moduleActivities.length > 0 && activityId && (
+        <div className="px-6 pb-2">
+          <ActivityScopeSwitcher
+            activities={moduleActivities}
+            activeActivityId={showAllScope ? ALL_ACTIVITIES_OPTION_ID : activityId}
+            onChange={handleScopeChange}
+            label="Activité"
+            hint={
+              showAllScope
+                ? "calendrier de toutes les activités"
+                : moduleActivities.length > 1
+                  ? `${moduleActivities.length} activités utilisent ce module`
+                  : "seule activité utilisant ce module"
+            }
+            trailingOption={
+              allOptionAvailable
+                ? {
+                    id: ALL_ACTIVITIES_OPTION_ID,
+                    label: "Toutes",
+                    title: "Afficher le calendrier de toutes les activités",
+                  }
+                : undefined
+            }
+          />
+        </div>
+      )}
+
       {/* Menu navigation tabs */}
       <div className="px-6 pb-2">
         <div
@@ -188,7 +289,7 @@ export default function ModuleMenuPage() {
             return (
               <Link
                 key={m.id}
-                to={`/activities/${activityId}/modules/${moduleId}/${m.path}`}
+                to={`/activities/${activityId}/modules/${moduleId}/${m.path}${scopeQuery}`}
                 className="flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap transition-all"
                 style={{
                   background: isActive ? "hsl(var(--background))" : "transparent",
@@ -206,7 +307,9 @@ export default function ModuleMenuPage() {
 
       {/* Page content */}
       {PageComponent ? (
-        <PageComponent />
+        <ModuleScopeContext.Provider value={{ showAllActivities: showAllScope }}>
+          <PageComponent key={`${activityId}:${showAllScope ? "all" : "one"}`} />
+        </ModuleScopeContext.Provider>
       ) : (
         <div className="p-6">
           <div className="stat-card text-center py-16">

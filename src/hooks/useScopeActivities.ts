@@ -7,13 +7,12 @@ import { useActivityFilterStore } from "@/stores/activityFilterStore";
 import type { Activity } from "@/data/staticData";
 
 /**
- * Activités que Pilgo Intelligence doit analyser.
- *
- * Les analyses ne sont jamais calculées sur plusieurs activités combinées :
- * - une activité est sélectionnée dans le header → seule celle-ci est analysée ;
- * - « Toutes les activités » → chaque activité visible est analysée séparément.
+ * Activités couvertes par le filtre du header, sans jamais les combiner :
+ * - une activité est sélectionnée dans le header → seule celle-ci ;
+ * - « Toutes les activités » → chaque activité visible, séparément.
+ * Utilisé par Pilgo Intelligence et par les modules (barre d'activités).
  */
-export function useIntelligenceActivities() {
+export function useScopeActivities() {
   const isManagedProfile = Boolean(getCurrentUser()?.profileId);
   const selectedActivityId = useActivityFilterStore((state) => state.selectedActivityId);
   const activitiesQuery = useQuery({

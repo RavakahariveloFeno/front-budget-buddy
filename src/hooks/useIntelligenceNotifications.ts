@@ -10,7 +10,7 @@ import {
   getIntelligenceSavingSummary,
   getPilgoIntelligenceSettings,
 } from "@/api/intelligenceApi";
-import { useIntelligenceActivities } from "@/hooks/useIntelligenceActivities";
+import { useScopeActivities } from "@/hooks/useScopeActivities";
 import { useIntelligenceNotificationStore } from "@/stores/intelligenceNotificationStore";
 import { useComparativeNotifications } from "@/hooks/useComparativeNotifications";
 
@@ -39,7 +39,7 @@ const emptyCounts = (): TabCounts => ({ anomalies: 0, forecast: 0, behavior: 0, 
 export function useIntelligenceNotifications() {
   const userId = getCurrentUserId();
   const profileId = getCurrentUser()?.profileId ?? null;
-  const { scopeActivityIds } = useIntelligenceActivities();
+  const { scopeActivityIds } = useScopeActivities();
   const settings = useQuery({ queryKey: ["pilgo-intelligence", "settings", userId], queryFn: getPilgoIntelligenceSettings, enabled: Boolean(userId), staleTime: 15_000 });
   const enabled = Boolean(settings.data?.enabled);
 

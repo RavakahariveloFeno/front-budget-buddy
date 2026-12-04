@@ -32,7 +32,6 @@ import {
   type GanttKanbanCard,
   type GanttKanbanColumn,
 } from '@/api/ganttApi';
-import { useActivityFilterStore } from '@/stores/activityFilterStore';
 import type { Activity } from '@/data/staticData';
 
 const GANTT_MODULE_ID = 'mod-gantt';
@@ -111,7 +110,9 @@ const makeColumnId = (value: string, existing: string[] = []) => {
 
 export default function KanbanPage() {
   const { activityId } = useParams<{ activityId: string }>();
-  const selectedActivityId = useActivityFilterStore((s) => s.selectedActivityId);
+  // L'activité affichée est celle de la barre d'activités du module (URL),
+  // indépendamment du filtre du header.
+  const selectedActivityId: string | null = activityId ?? null;
   const [activities, setActivities] = useState<Activity[]>([]);
   const [cards, setCards] = useState<GanttKanbanCard[]>([]);
   const [board, setBoard] = useState<GanttKanbanBoard>({

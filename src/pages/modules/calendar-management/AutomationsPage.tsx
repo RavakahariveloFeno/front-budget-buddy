@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
+import { useModuleScope } from "@/pages/modules/moduleScope";
 import { Bell, Zap, Calendar as CalendarIcon, CheckCircle2, Clock, Mail, Webhook, Trash2 } from "lucide-react";
 import { useCalendarStore, type AutomationType, type CalendarEvent } from "@/stores/calendarStore";
 import { formatCurrency } from "@/data/staticData";
@@ -8,7 +9,6 @@ import FormDialog from "@/components/dialogs/FormDialog";
 import FormFieldInput from "@/components/dialogs/FormField";
 import SelectField from "@/components/dialogs/SelectField";
 import { deleteCalendarEvent, getCalendarEvents, updateCalendarEvent } from "@/api/calendarApi";
-import { useActivityFilterStore } from "@/stores/activityFilterStore";
 import { getActivities } from "@/api/activityApi";
 import { getActivityModules } from "@/api/moduleApi";
 import type { Activity } from "@/data/staticData";
@@ -35,7 +35,10 @@ function toLocalInput(date: Date) {
 
 export default function AutomationsPage() {
   const { activityId } = useParams<{ activityId: string }>();
-  const selectedActivityId = useActivityFilterStore((s) => s.selectedActivityId);
+  // Activité de la barre du module (URL), ou toutes les activités quand
+  // l'option « Toutes » de la barre est choisie. Le header n'intervient pas.
+  const { showAllActivities: moduleShowsAll } = useModuleScope();
+  const selectedActivityId: string | null = moduleShowsAll ? null : activityId ?? null;
   const allEvents = useCalendarStore((s) => s.events);
   const setAllEvents = useCalendarStore((s) => s.setAllEvents);
   const setEventsForActivity = useCalendarStore((s) => s.setEventsForActivity);

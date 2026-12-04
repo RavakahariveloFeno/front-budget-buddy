@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { CalendarDays, ChevronDown, ChevronRight, FolderKanban, Palette, Plus, Trash2 } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronRight, FolderKanban, LoaderCircle, Palette, Plus, Trash2 } from 'lucide-react';
 
 import Header from '@/components/layout/Header';
 import { Button } from '@/components/ui/button';
@@ -8,7 +8,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useActivityFilterStore } from '@/stores/activityFilterStore';
 import { getActivities } from '@/api/activityApi';
 import { getActivityModules } from '@/api/moduleApi';
 import {
@@ -193,7 +192,9 @@ function barVisual(type: GanttTask['type'], color: string) {
 
 export default function GanttPage() {
   const { activityId } = useParams<{ activityId: string }>();
-  const selectedActivityId = useActivityFilterStore((s) => s.selectedActivityId);
+  // L'activité affichée est celle de la barre d'activités du module (URL),
+  // indépendamment du filtre du header.
+  const selectedActivityId: string | null = activityId ?? null;
   const [activities, setActivities] = useState<Activity[]>([]);
   const [ganttEnabledByActivityId, setGanttEnabledByActivityId] = useState<Record<string, boolean>>({});
   const [projects, setProjects] = useState<GanttProject[]>([]);
@@ -218,6 +219,8 @@ export default function GanttPage() {
   const [taskProjectId, setTaskProjectId] = useState('');
   const [taskColor, setTaskColor] = useState('');
   const [saving, setSaving] = useState(false);
+  // Évite d'afficher l'état « vide » avant la fin du premier chargement.
+  const [dataLoaded, setDataLoaded] = useState(false);
 
   const showAllActivities = selectedActivityId === null;
   const effectiveActivityId = selectedActivityId ?? activityId;
@@ -325,13 +328,15 @@ export default function GanttPage() {
   };
 
   useEffect(() => {
-    void loadData().catch((error) => {
-      console.error('Failed to load gantt data', error);
-      setActivities([]);
-      setGanttEnabledByActivityId({});
-      setProjects([]);
-      setTasks([]);
-    });
+    void loadData()
+      .catch((error) => {
+        console.error('Failed to load gantt data', error);
+        setActivities([]);
+        setGanttEnabledByActivityId({});
+        setProjects([]);
+        setTasks([]);
+      })
+      .finally(() => setDataLoaded(true));
   }, [effectiveActivityId, showAllActivities]);
 
   const resetProjectForm = () => {
@@ -495,7 +500,15 @@ export default function GanttPage() {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" size="sm" onClick={openCreateProject}><Plus size={14} className="mr-1" />Projet</Button>
-              <Button variant="outline" size="sm" onClick={openCreateTask}><Plus size={14} className="mr-1" />Tâche</Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={openCreateTask}
+                disabled={visibleProjects.length === 0}
+                title={visibleProjects.length === 0 ? "Créez d'abord un projet" : undefined}
+              >
+                <Plus size={14} className="mr-1" />Tâche
+              </Button>
               <Button variant={mode === 'day' ? 'default' : 'outline'} size="sm" onClick={() => setMode('day')}>Jour</Button>
               <Button variant={mode === 'week' ? 'default' : 'outline'} size="sm" onClick={() => setMode('week')}>Semaine</Button>
               <Button variant={mode === 'month' ? 'default' : 'outline'} size="sm" onClick={() => setMode('month')}>Mois</Button>
@@ -503,6 +516,29 @@ export default function GanttPage() {
           </div>
         </div>
 
+        {flatRows.length === 0 ? (
+          <div className="rounded-2xl border bg-card p-10 text-center shadow-sm" style={{ borderColor: 'hsl(var(--border))' }}>
+            {dataLoaded ? (
+              <>
+                <FolderKanban size={36} className="mx-auto mb-3" style={{ color: 'hsl(var(--muted-foreground))' }} />
+                <p className="font-display font-semibold" style={{ color: 'hsl(var(--foreground))' }}>
+                  Aucun projet pour le moment
+                </p>
+                <p className="mx-auto mt-1 max-w-md text-sm" style={{ color: 'hsl(var(--muted-foreground))' }}>
+                  Le planning Gantt s'affichera dès que vous aurez créé un projet et ses tâches.
+                </p>
+                <Button size="sm" className="mt-5" onClick={openCreateProject}>
+                  <Plus size={14} className="mr-1" />Créer un projet
+                </Button>
+              </>
+            ) : (
+              <div className="flex items-center justify-center gap-2 text-sm" style={{ color: 'hsl(var(--muted-foreground))' }}>
+                <LoaderCircle size={16} className="animate-spin" />
+                Chargement du planning…
+              </div>
+            )}
+          </div>
+        ) : (
         <div className="rounded-2xl border bg-card shadow-sm overflow-hidden" style={{ borderColor: 'hsl(var(--border))' }}>
           <div className="grid" style={{ gridTemplateColumns: `${LEFT_COLUMN_WIDTH}px minmax(0, 1fr)` }}>
             <div className="sticky top-0 z-20 border-r bg-card" style={{ borderColor: 'hsl(var(--border))' }}>
@@ -648,6 +684,7 @@ export default function GanttPage() {
             </div>
           </div>
         </div>
+        )}
       </div>
 
       <Dialog open={openProject} onOpenChange={(open) => { setOpenProject(open); if (!open) setEditTarget(null); }}>
