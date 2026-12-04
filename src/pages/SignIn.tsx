@@ -5,26 +5,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { signIn } from "@/api/authApi";
 import { toast } from "@/hooks/use-toast";
-import { BarChart3, Shield, Zap, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import authHero from "@/assets/auth-hero.jpg";
+import { AUTH_SLIDES } from "@/components/auth/authSlides";
 
-const slides = [
-  {
-    icon: BarChart3,
-    title: "Tableau de bord intelligent",
-    description: "Visualisez l'activité de votre entreprise en temps réel avec des graphiques interactifs et des indicateurs clés.",
-  },
-  {
-    icon: Shield,
-    title: "Gestion multi-modules",
-    description: "Ventes, paie, trésorerie, calendrier, comptabilité — tous vos outils métiers réunis en un seul endroit.",
-  },
-  {
-    icon: Zap,
-    title: "Pilotage opérationnel",
-    description: "Suivez vos revenus, dépenses, prêts et investissements pour prendre les meilleures décisions au quotidien.",
-  },
-];
+const slides = AUTH_SLIDES;
 
 export default function SignIn() {
   const navigate = useNavigate();
