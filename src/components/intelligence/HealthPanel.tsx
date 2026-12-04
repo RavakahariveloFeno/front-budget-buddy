@@ -25,7 +25,7 @@ import {
   type IntelligenceHealthRecommendation,
 } from "@/api/intelligenceApi";
 import { formatCurrency } from "@/data/staticData";
-import { useActivityFilterStore } from "@/stores/activityFilterStore";
+import { useIntelligenceActivityId } from "@/components/intelligence/IntelligenceActivityScope";
 import { CHART_TOOLTIP_STYLE as TOOLTIP_STYLE } from "@/components/intelligence/chartTheme";
 import {
   PanelError,
@@ -129,12 +129,12 @@ function formatIndicatorValue(indicator: IntelligenceHealthIndicator): string {
 }
 
 export default function HealthPanel() {
-  const selectedActivityId = useActivityFilterStore((state) => state.selectedActivityId);
+  const selectedActivityId = useIntelligenceActivityId();
   const currentUserId = getCurrentUserId();
 
   const healthQuery = useQuery({
-    queryKey: ["pilgo-intelligence", "health", currentUserId, selectedActivityId ?? "all"],
-    queryFn: () => getIntelligenceHealth(selectedActivityId ?? undefined),
+    queryKey: ["pilgo-intelligence", "health", currentUserId, selectedActivityId],
+    queryFn: () => getIntelligenceHealth(selectedActivityId),
     enabled: Boolean(currentUserId),
     staleTime: 60_000,
   });

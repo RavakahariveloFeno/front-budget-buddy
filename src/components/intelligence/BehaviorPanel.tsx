@@ -32,7 +32,7 @@ import {
   type IntelligenceBehaviorEvolution,
 } from "@/api/intelligenceApi";
 import { formatCurrency } from "@/data/staticData";
-import { useActivityFilterStore } from "@/stores/activityFilterStore";
+import { useIntelligenceActivityId } from "@/components/intelligence/IntelligenceActivityScope";
 import {
   CATEGORY_FALLBACK_COLORS,
   CHART_TOOLTIP_STYLE as TOOLTIP_STYLE,
@@ -175,12 +175,12 @@ function KeyPoint({
 }
 
 export default function BehaviorPanel() {
-  const selectedActivityId = useActivityFilterStore((state) => state.selectedActivityId);
+  const selectedActivityId = useIntelligenceActivityId();
   const currentUserId = getCurrentUserId();
 
   const behaviorQuery = useQuery({
-    queryKey: ["pilgo-intelligence", "behavior", currentUserId, selectedActivityId ?? "all"],
-    queryFn: () => getIntelligenceBehavior(selectedActivityId ?? undefined),
+    queryKey: ["pilgo-intelligence", "behavior", currentUserId, selectedActivityId],
+    queryFn: () => getIntelligenceBehavior(selectedActivityId),
     enabled: Boolean(currentUserId),
     staleTime: 60_000,
   });

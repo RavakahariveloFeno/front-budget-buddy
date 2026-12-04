@@ -14,7 +14,7 @@ import {
   type RecurringConfidenceLevel,
 } from "@/api/intelligenceApi";
 import { formatCurrency, formatDate } from "@/data/staticData";
-import { useActivityFilterStore } from "@/stores/activityFilterStore";
+import { useIntelligenceActivityId } from "@/components/intelligence/IntelligenceActivityScope";
 import {
   PanelError,
   PanelInsufficientData,
@@ -195,12 +195,12 @@ function RecurringCard({ item }: { item: IntelligenceRecurringItem }) {
 }
 
 export default function RecurringPanel() {
-  const selectedActivityId = useActivityFilterStore((state) => state.selectedActivityId);
+  const selectedActivityId = useIntelligenceActivityId();
   const currentUserId = getCurrentUserId();
 
   const recurringQuery = useQuery({
-    queryKey: ["pilgo-intelligence", "recurring", currentUserId, selectedActivityId ?? "all"],
-    queryFn: () => getIntelligenceRecurring(selectedActivityId ?? undefined),
+    queryKey: ["pilgo-intelligence", "recurring", currentUserId, selectedActivityId],
+    queryFn: () => getIntelligenceRecurring(selectedActivityId),
     enabled: Boolean(currentUserId),
     staleTime: 60_000,
   });

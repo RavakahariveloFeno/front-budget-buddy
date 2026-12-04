@@ -1,5 +1,5 @@
 ﻿import { useCallback, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { getCurrentUser, getCurrentUserId } from "@/api/authApi";
 import {
   getIntelligenceAnomalySummary,
@@ -10,65 +10,132 @@ import {
   getIntelligenceSavingSummary,
   getPilgoIntelligenceSettings,
 } from "@/api/intelligenceApi";
-import { useActivityFilterStore } from "@/stores/activityFilterStore";
+import { useIntelligenceActivities } from "@/hooks/useIntelligenceActivities";
 import { useIntelligenceNotificationStore } from "@/stores/intelligenceNotificationStore";
 import { useComparativeNotifications } from "@/hooks/useComparativeNotifications";
 
 const TABS = ["anomalies", "forecast", "behavior", "health", "recurring", "saving"] as const;
-type NotificationTab = (typeof TABS)[number] | "comparative";
-const EMPTY_IDS: string[] = [];
+type AnalysisTab = (typeof TABS)[number];
+export type NotificationTab = AnalysisTab | "comparative";
+type TabCounts = Record<AnalysisTab, number>;
 
-/** Shared unread alert counts for the Intelligence page and its sidebar entry. */
+/** Requête de résumé par onglet ; la clé reste celle utilisée par les panneaux pour l'invalidation. */
+const SUMMARY_SOURCES: Record<AnalysisTab, { key: string; fetch: (activityId: string) => Promise<number> }> = {
+  anomalies: { key: "summary", fetch: async (id) => (await getIntelligenceAnomalySummary(id)).attentionCount ?? 0 },
+  forecast: { key: "forecast-summary", fetch: async (id) => (await getIntelligenceForecastSummary(id)).alertCount ?? 0 },
+  behavior: { key: "behavior-summary", fetch: async (id) => (await getIntelligenceBehaviorSummary(id)).attentionCount ?? 0 },
+  health: { key: "health-summary", fetch: async (id) => (await getIntelligenceHealthSummary(id)).attentionCount ?? 0 },
+  recurring: { key: "recurring-summary", fetch: async (id) => (await getIntelligenceRecurringSummary(id)).attentionCount ?? 0 },
+  saving: { key: "saving-summary", fetch: async (id) => (await getIntelligenceSavingSummary(id)).attentionCount ?? 0 },
+};
+
+const emptyCounts = (): TabCounts => ({ anomalies: 0, forecast: 0, behavior: 0, health: 0, recurring: 0, saving: 0 });
+
+/**
+ * Alertes non lues de Pilgo Intelligence (page et entrée du menu).
+ * Les résumés sont calculés activité par activité, jamais sur les activités combinées :
+ * avec « Toutes les activités », les badges des onglets sont la somme des activités.
+ */
 export function useIntelligenceNotifications() {
   const userId = getCurrentUserId();
   const profileId = getCurrentUser()?.profileId ?? null;
-  const activityId = useActivityFilterStore((state) => state.selectedActivityId);
-  const scope = `${userId ?? "anonymous"}:${profileId ?? "owner"}:${activityId ?? "all"}`;
+  const { scopeActivityIds } = useIntelligenceActivities();
   const settings = useQuery({ queryKey: ["pilgo-intelligence", "settings", userId], queryFn: getPilgoIntelligenceSettings, enabled: Boolean(userId), staleTime: 15_000 });
   const enabled = Boolean(settings.data?.enabled);
-  const options = { enabled: Boolean(userId) && enabled, staleTime: 30_000, refetchInterval: 120_000 };
-  const anomaly = useQuery({ queryKey: ["pilgo-intelligence", "summary", userId, activityId ?? "all"], queryFn: () => getIntelligenceAnomalySummary(activityId ?? undefined), ...options });
-  const forecast = useQuery({ queryKey: ["pilgo-intelligence", "forecast-summary", userId, activityId ?? "all"], queryFn: () => getIntelligenceForecastSummary(activityId ?? undefined), ...options });
-  const behavior = useQuery({ queryKey: ["pilgo-intelligence", "behavior-summary", userId, activityId ?? "all"], queryFn: () => getIntelligenceBehaviorSummary(activityId ?? undefined), ...options });
-  const health = useQuery({ queryKey: ["pilgo-intelligence", "health-summary", userId, activityId ?? "all"], queryFn: () => getIntelligenceHealthSummary(activityId ?? undefined), ...options });
-  const recurring = useQuery({ queryKey: ["pilgo-intelligence", "recurring-summary", userId, activityId ?? "all"], queryFn: () => getIntelligenceRecurringSummary(activityId ?? undefined), ...options });
-  const saving = useQuery({ queryKey: ["pilgo-intelligence", "saving-summary", userId, activityId ?? "all"], queryFn: () => getIntelligenceSavingSummary(activityId ?? undefined), ...options });
+
+  const requests = useMemo(
+    () => scopeActivityIds.flatMap((activityId) => TABS.map((tab) => ({ tab, activityId }))),
+    [scopeActivityIds],
+  );
+  const summaries = useQueries({
+    queries: requests.map(({ tab, activityId }) => ({
+      queryKey: ["pilgo-intelligence", SUMMARY_SOURCES[tab].key, userId, activityId],
+      queryFn: () => SUMMARY_SOURCES[tab].fetch(activityId),
+      enabled: Boolean(userId) && enabled,
+      staleTime: 30_000,
+      refetchInterval: 120_000,
+    })),
+  });
   const comparative = useComparativeNotifications(enabled);
-  const readIds = useIntelligenceNotificationStore((state) => state.readIds[scope] ?? EMPTY_IDS);
+
+  const scopeFor = useCallback(
+    (activityId: string) => `${userId ?? "anonymous"}:${profileId ?? "owner"}:${activityId}`,
+    [profileId, userId],
+  );
+  const readIdsByScope = useIntelligenceNotificationStore((state) => state.readIds);
   const markIds = useIntelligenceNotificationStore((state) => state.markAsRead);
-  const readSet = useMemo(() => new Set(readIds), [readIds]);
-  const counts = useMemo(() => ({
-    anomalies: anomaly.data?.attentionCount ?? 0,
-    forecast: forecast.data?.alertCount ?? 0,
-    behavior: behavior.data?.attentionCount ?? 0,
-    health: health.data?.attentionCount ?? 0,
-    recurring: recurring.data?.attentionCount ?? 0,
-    saving: saving.data?.attentionCount ?? 0,
-    comparative: comparative.unreadCount,
-  }), [anomaly.data, behavior.data, comparative.unreadCount, forecast.data, health.data, recurring.data, saving.data]);
-  const unreadCounts = useMemo(() => {
-    const result = { ...counts };
-    for (const tab of TABS) {
-      result[tab] = Array.from({ length: counts[tab] }, (_, index) => `${tab}:${index}`).filter((id) => !readSet.has(id)).length;
+
+  const summaryData = summaries.map((query) => query.data);
+  const summaryDataKey = JSON.stringify(summaryData);
+
+  /** Nombre total d'alertes (lues ou non) par activité et par onglet. */
+  const rawCountsByActivity = useMemo(() => {
+    const result: Record<string, TabCounts> = {};
+    requests.forEach(({ tab, activityId }, index) => {
+      result[activityId] ??= emptyCounts();
+      result[activityId][tab] = summaryData[index] ?? 0;
+    });
+    return result;
+    // summaryDataKey couvre le contenu de summaryData (nouveau tableau à chaque rendu).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requests, summaryDataKey]);
+
+  /** Alertes non lues par activité et par onglet. */
+  const countsByActivity = useMemo(() => {
+    const result: Record<string, TabCounts> = {};
+    for (const [activityId, counts] of Object.entries(rawCountsByActivity)) {
+      const readSet = new Set(readIdsByScope[scopeFor(activityId)] ?? []);
+      const unread = emptyCounts();
+      for (const tab of TABS) {
+        unread[tab] = Array.from({ length: counts[tab] }, (_, index) => `${tab}:${index}`)
+          .filter((id) => !readSet.has(id)).length;
+      }
+      result[activityId] = unread;
     }
     return result;
-  }, [counts, readSet]);
-  const markTabAsRead = useCallback((tab: NotificationTab) => {
+  }, [rawCountsByActivity, readIdsByScope, scopeFor]);
+
+  const counts = useMemo(() => {
+    const totals = emptyCounts();
+    for (const activityCounts of Object.values(countsByActivity)) {
+      for (const tab of TABS) totals[tab] += activityCounts[tab];
+    }
+    return { ...totals, comparative: comparative.unreadCount };
+  }, [comparative.unreadCount, countsByActivity]);
+
+  /**
+   * Marque les alertes d'un onglet comme lues, pour l'activité consultée
+   * (ou pour toutes les activités du périmètre si aucune n'est précisée).
+   */
+  const markTabAsRead = useCallback((tab: NotificationTab, activityId?: string) => {
     if (tab === "comparative") {
       comparative.markAsRead(comparative.unreadIds);
       return;
     }
-    const ids = Array.from({ length: counts[tab] }, (_, index) => `${tab}:${index}`);
-    if (ids.length) markIds(scope, ids);
-  }, [comparative.markAsRead, comparative.unreadIds, counts, markIds, scope]);
+    const targets = activityId ? [activityId] : Object.keys(rawCountsByActivity);
+    for (const target of targets) {
+      const total = rawCountsByActivity[target]?.[tab] ?? 0;
+      const ids = Array.from({ length: total }, (_, index) => `${tab}:${index}`);
+      if (ids.length) markIds(scopeFor(target), ids);
+    }
+  }, [comparative.markAsRead, comparative.unreadIds, markIds, rawCountsByActivity, scopeFor]);
+
+  /** Alertes non lues d'un onglet pour chaque activité (badges du sélecteur d'activité). */
+  const countsForTab = useCallback((tab: string): Record<string, number> => {
+    if (!(TABS as readonly string[]).includes(tab)) return {};
+    const result: Record<string, number> = {};
+    for (const [activityId, activityCounts] of Object.entries(countsByActivity)) {
+      result[activityId] = activityCounts[tab as AnalysisTab];
+    }
+    return result;
+  }, [countsByActivity]);
+
   return {
     enabled,
     settingsLoading: settings.isLoading,
-    counts: unreadCounts,
-    totalUnreadCount: Object.values(unreadCounts).reduce((total, count) => total + count, 0),
+    counts,
+    countsForTab,
+    totalUnreadCount: Object.values(counts).reduce((total, count) => total + count, 0),
     markTabAsRead,
   };
 }
-
-
-

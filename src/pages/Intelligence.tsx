@@ -1,7 +1,8 @@
-﻿import { useState } from "react";
+﻿import { useState, type ReactNode } from "react";
 import {
   BrainCircuit,
   CalendarClock,
+  FolderOpen,
   HeartPulse,
   LoaderCircle,
   PiggyBank,
@@ -12,13 +13,18 @@ import {
   TrendingUp,
 } from "lucide-react";
 import ComparativePanel from "@/components/intelligence/comparative/ComparativePanel";
-import { useIntelligenceNotifications } from "@/hooks/useIntelligenceNotifications";
+import { useIntelligenceNotifications, type NotificationTab } from "@/hooks/useIntelligenceNotifications";
+import { useIntelligenceActivities } from "@/hooks/useIntelligenceActivities";
 import Header from "@/components/layout/Header";
 import AnomalyDetectionPanel from "@/components/intelligence/AnomalyDetectionPanel";
 import BehaviorPanel from "@/components/intelligence/BehaviorPanel";
 import BudgetSimulationPanel from "@/components/intelligence/BudgetSimulationPanel";
 import ExpenseForecastPanel from "@/components/intelligence/ExpenseForecastPanel";
 import HealthPanel from "@/components/intelligence/HealthPanel";
+import {
+  ActivityScopeSwitcher,
+  IntelligenceActivityProvider,
+} from "@/components/intelligence/IntelligenceActivityScope";
 import RecurringPanel from "@/components/intelligence/RecurringPanel";
 import SavingPanel from "@/components/intelligence/SavingPanel";
 import { Button } from "@/components/ui/button";
@@ -46,8 +52,93 @@ export default function Intelligence() {
   const notifications = useIntelligenceNotifications();
   const moduleEnabled = notifications.enabled;
   const settingsLoading = notifications.settingsLoading;
+  const {
+    allActivitiesSelected,
+    selectedActivityId,
+    visibleActivities,
+    isLoading: activitiesLoading,
+  } = useIntelligenceActivities();
 
+  // « Toutes les activités » : les analyses ne sont jamais combinées. Chaque
+  // activité a sa propre analyse, l'utilisateur passe de l'une à l'autre.
+  const [browsedActivityId, setBrowsedActivityId] = useState<string | null>(null);
+  const browsedActivity =
+    visibleActivities.find((activity) => activity.id === browsedActivityId) ??
+    visibleActivities[0] ??
+    null;
+  const analysedActivityId = allActivitiesSelected
+    ? browsedActivity?.id ?? null
+    : selectedActivityId;
 
+  // Quand l'utilisateur ouvre un onglet ou une activité, les alertes affichées
+  // sont marquées comme lues pour cette activité uniquement.
+  const markViewed = (tab: string, activityId: string | null) => {
+    if (tab === "simulation") return;
+    if (tab === "comparative") {
+      notifications.markTabAsRead("comparative");
+      return;
+    }
+    if (activityId) notifications.markTabAsRead(tab as NotificationTab, activityId);
+  };
+
+  const handleTabChange = (tab: string) => {
+    setActiveTab(tab);
+    markViewed(tab, analysedActivityId);
+  };
+
+  const handleActivityChange = (activityId: string) => {
+    setBrowsedActivityId(activityId);
+    markViewed(activeTab, activityId);
+  };
+
+  const showActivitySwitcher =
+    allActivitiesSelected &&
+    activeTab !== "comparative" &&
+    visibleActivities.length > 1 &&
+    browsedActivity !== null;
+
+  const renderAnalysis = (panel: ReactNode) => {
+    if (!analysedActivityId) {
+      if (activitiesLoading) {
+        return (
+          <div
+            className="stat-card flex items-center gap-3 text-sm"
+            style={{ color: "hsl(var(--muted-foreground))" }}
+          >
+            <LoaderCircle size={16} className="animate-spin" />
+            Chargement des activités…
+          </div>
+        );
+      }
+      return (
+        <div
+          className="rounded-2xl border p-6"
+          style={{ borderColor: "hsl(var(--border))", background: "hsl(var(--card))" }}
+        >
+          <div className="flex items-start gap-3">
+            <FolderOpen size={21} style={{ color: "hsl(var(--primary))" }} />
+            <div className="flex-1">
+              <p className="font-display font-semibold" style={{ color: "hsl(var(--foreground))" }}>
+                Aucune activité à analyser
+              </p>
+              <p className="text-sm mt-1" style={{ color: "hsl(var(--muted-foreground))" }}>
+                Pilgo Intelligence analyse chaque activité séparément. Créez une activité pour
+                obtenir vos premières analyses.
+              </p>
+              <Button className="mt-4" onClick={() => navigate("/activities")}>
+                Gérer les activités
+              </Button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return (
+      <IntelligenceActivityProvider activityId={analysedActivityId}>
+        {panel}
+      </IntelligenceActivityProvider>
+    );
+  };
 
   return (
     <div className="animate-fade-in">
@@ -89,7 +180,7 @@ export default function Intelligence() {
                   className="text-sm mt-1"
                   style={{ color: "hsl(var(--muted-foreground))" }}
                 >
-                  Ce module global analyse les dépenses de toutes vos activités.
+                  Ce module global analyse les dépenses de chacune de vos activités.
                   Vous pouvez l’activer depuis la page Modules.
                 </p>
                 <Button className="mt-4" onClick={() => navigate("/modules")}>
@@ -101,10 +192,7 @@ export default function Intelligence() {
         ) : (
           <Tabs
             value={activeTab}
-            onValueChange={(value) => {
-              setActiveTab(value);
-              notifications.markTabAsRead(value as "anomalies" | "forecast" | "behavior" | "health" | "recurring" | "saving" | "comparative");
-            }}
+            onValueChange={handleTabChange}
             className="space-y-5"
           >
             <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto rounded-xl border border-border bg-secondary p-1">
@@ -174,32 +262,43 @@ export default function Intelligence() {
               </TabsTrigger>
             </TabsList>
 
+            {showActivitySwitcher && browsedActivity && (
+              <ActivityScopeSwitcher
+                activities={visibleActivities}
+                activeActivityId={browsedActivity.id}
+                onChange={handleActivityChange}
+                alertCounts={notifications.countsForTab(activeTab)}
+              />
+            )}
+
             <TabsContent value="anomalies" className="space-y-5">
-              <AnomalyDetectionPanel />
+              {renderAnalysis(<AnomalyDetectionPanel />)}
             </TabsContent>
 
             <TabsContent value="forecast" className="space-y-5">
-              <ExpenseForecastPanel />
+              {renderAnalysis(<ExpenseForecastPanel />)}
             </TabsContent>
 
             <TabsContent value="behavior" className="space-y-5">
-              <BehaviorPanel />
+              {renderAnalysis(<BehaviorPanel />)}
             </TabsContent>
 
             <TabsContent value="health" className="space-y-5">
-              <HealthPanel />
+              {renderAnalysis(<HealthPanel />)}
             </TabsContent>
 
             <TabsContent value="recurring" className="space-y-5">
-              <RecurringPanel />
+              {renderAnalysis(<RecurringPanel />)}
             </TabsContent>
 
             <TabsContent value="saving" className="space-y-5">
-              <SavingPanel />
+              {renderAnalysis(<SavingPanel />)}
             </TabsContent>
+
             <TabsContent value="simulation" className="space-y-5">
-              <BudgetSimulationPanel />
+              {renderAnalysis(<BudgetSimulationPanel />)}
             </TabsContent>
+
             <TabsContent value="comparative" className="space-y-5">
               <ComparativePanel
                 unreadIds={[]}
@@ -212,9 +311,3 @@ export default function Intelligence() {
     </div>
   );
 }
-
-
-
-
-
-

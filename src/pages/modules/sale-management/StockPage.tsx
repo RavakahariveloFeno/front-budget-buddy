@@ -13,8 +13,11 @@ import SelectField from "@/components/dialogs/SelectField";
 import DeleteConfirmDialog from "@/components/dialogs/DeleteConfirmDialog";
 import ActionConfirmDialog from "@/components/dialogs/ActionConfirmDialog";
 import { useToast } from "@/hooks/use-toast";
-import { createProduit, createProductCategory, createStockItem, deleteStockItem, getProductCategories, getProduits, getStock, linkAllStockExpense, linkStockExpense, updateStockItem } from "@/api/saleApi";
-import type { ProductCategoryOption, StockPayload } from "@/api/saleApi";
+import { createProduit, createStockItem, deleteStockItem, getProduits, getStock, linkAllStockExpense, linkStockExpense, updateStockItem } from "@/api/saleApi";
+import type { StockPayload } from "@/api/saleApi";
+import { createCategory, getCategories, NO_CATEGORY_VALUE, sortCategoriesByName, toCategoryOptions } from "@/api/categoryApi";
+import CategoryForm from "@/components/forms/CategoryForm";
+import type { Category } from "@/data/staticData";
 
 function paymentLabel(type?: PaymentType) { return type === "CASH" ? "Espèces" : type === "CARD" ? "Carte" : type === "MOBILE" ? "Compte mobile" : "—"; }
 
@@ -41,10 +44,9 @@ export default function StockPage() {
   const [newProdRef, setNewProdRef] = useState("");
   const [newProdPrixAchat, setNewProdPrixAchat] = useState("");
   const [newProdPrixVente, setNewProdPrixVente] = useState("");
-  const [newProdCategorie, setNewProdCategorie] = useState("");
-  const [productCategories, setProductCategories] = useState<ProductCategoryOption[]>([]);
+  const [newProdCategorie, setNewProdCategorie] = useState(NO_CATEGORY_VALUE);
+  const [productCategories, setProductCategories] = useState<Category[]>([]);
   const [categoryFormOpen, setCategoryFormOpen] = useState(false);
-  const [newCategoryName, setNewCategoryName] = useState("");
 
   useEffect(() => {
     if (!activityId) return;
@@ -53,8 +55,8 @@ export default function StockPage() {
       .catch(() => {
         toast({ title: "Impossible de charger les produits", variant: "destructive" });
       });
-    getProductCategories({ activityId })
-      .then(setProductCategories)
+    getCategories()
+      .then((categories) => setProductCategories(sortCategoriesByName(categories)))
       .catch(() => {
         toast({ title: "Impossible de charger les categories", variant: "destructive" });
       });
@@ -195,16 +197,6 @@ export default function StockPage() {
 
   const totalItems = items.reduce((s, i) => s + i.quantite, 0);
   const alertes = items.filter((i) => i.quantite <= i.seuilAlerte);
-  const categoryNames = new Set(productCategories.map((category) => category.name));
-  if (newProdCategorie && !categoryNames.has(newProdCategorie)) {
-    categoryNames.add(newProdCategorie);
-  }
-  const categoryOptions = Array.from(categoryNames)
-    .sort((a, b) => a.localeCompare(b))
-    .map((name) => ({
-      value: name,
-      label: name,
-    }));
 
   return (
     <div className="animate-fade-in">
@@ -271,7 +263,7 @@ export default function StockPage() {
 
       <FormDialog open={formOpen} onOpenChange={setFormOpen} title={editing ? "Modifier le stock" : "Ajouter au stock"}>
         <form onSubmit={handleSave} className="space-y-4">
-          <SelectField label="Produit" value={produitId} onValueChange={setProduitId} options={produits.map((p) => ({ value: p.id, label: p.nom }))} placeholder="Choisir un produit" onAddClick={() => { setNewProdNom(""); setNewProdRef(""); setNewProdPrixAchat(""); setNewProdPrixVente(""); setNewProdCategorie(""); setProduitFormOpen(true); }} />
+          <SelectField label="Produit" value={produitId} onValueChange={setProduitId} options={produits.map((p) => ({ value: p.id, label: p.nom }))} placeholder="Choisir un produit" onAddClick={() => { setNewProdNom(""); setNewProdRef(""); setNewProdPrixAchat(""); setNewProdPrixVente(""); setNewProdCategorie(NO_CATEGORY_VALUE); setProduitFormOpen(true); }} />
           <FormFieldInput label="Quantité" id="quantite" type="number" value={quantite} onChange={setQuantite} min="0" required />
           <div className="grid grid-cols-2 gap-3">
             <FormFieldInput label="Prix d'achat unitaire" id="unit-pa" type="number" value={unitPurchasePrice} onChange={setUnitPurchasePrice} min="0" required />
@@ -308,15 +300,9 @@ export default function StockPage() {
         <form onSubmit={async (e) => {
           e.preventDefault();
           if (!activityId) return;
-          if (!newProdCategorie) {
-            toast({ title: "Veuillez selectionner une categorie", variant: "destructive" });
-            return;
-          }
           try {
-            const created = await createProduit({ activityId }, { nom: newProdNom, reference: newProdRef, prixAchat: +newProdPrixAchat, prixVente: +newProdPrixVente, categorie: newProdCategorie });
+            const created = await createProduit({ activityId }, { nom: newProdNom, reference: newProdRef, prixAchat: +newProdPrixAchat, prixVente: +newProdPrixVente, categorieId: newProdCategorie === NO_CATEGORY_VALUE ? null : newProdCategorie });
             setProduits((prev) => [...prev, created]);
-            const categories = await getProductCategories({ activityId });
-            setProductCategories(categories);
             setProduitId(created.id);
             setProduitFormOpen(false);
             toast({ title: "Produit ajouté" });
@@ -330,9 +316,8 @@ export default function StockPage() {
             label="Categorie"
             value={newProdCategorie}
             onValueChange={setNewProdCategorie}
-            options={categoryOptions}
-            placeholder={categoryOptions.length ? "Selectionner une categorie" : "Aucune categorie disponible"}
-            onAddClick={() => { setNewCategoryName(""); setCategoryFormOpen(true); }}
+            options={toCategoryOptions(productCategories)}
+            onAddClick={() => setCategoryFormOpen(true)}
           />
           <div className="grid grid-cols-2 gap-3">
             <FormFieldInput label="Prix d'achat" id="new-prod-pa" type="number" value={newProdPrixAchat} onChange={setNewProdPrixAchat} min="0" required />
@@ -341,25 +326,17 @@ export default function StockPage() {
           <Button type="submit" className="w-full">Ajouter</Button>
         </form>
       </FormDialog>
-
-      <FormDialog open={categoryFormOpen} onOpenChange={setCategoryFormOpen} title="Nouvelle catégorie">
-        <form onSubmit={async (e) => {
-          e.preventDefault();
-          if (!activityId) return;
-          try {
-            const created = await createProductCategory({ activityId }, newCategoryName);
-            setProductCategories((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
-            setNewProdCategorie(created.name);
-            setCategoryFormOpen(false);
-            toast({ title: "Catégorie ajoutée" });
-          } catch {
-            toast({ title: "Erreur lors de l'ajout", variant: "destructive" });
-          }
-        }} className="space-y-4">
-          <FormFieldInput label="Nom" id="new-cat-name" value={newCategoryName} onChange={setNewCategoryName} placeholder="Ex: Alimentaire" required />
-          <Button type="submit" className="w-full">Ajouter</Button>
-        </form>
-      </FormDialog>
+      <CategoryForm
+        open={categoryFormOpen}
+        onOpenChange={setCategoryFormOpen}
+        onCreate={async (payload) => {
+          const created = await createCategory(payload);
+          setProductCategories((prev) => sortCategoriesByName([...prev, created]));
+          setNewProdCategorie(created.id);
+          setCategoryFormOpen(false);
+        }}
+        onUpdate={async () => {}}
+      />
     </div>
   );
 }

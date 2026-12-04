@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Tag, Pencil, Trash2 } from "lucide-react";
+import { Eye, EyeOff, Plus, Tag, Pencil, Trash2 } from "lucide-react";
 import Header from "@/components/layout/Header";
 import { formatCurrency } from "@/data/staticData";
 import type { Category } from "@/data/staticData";
@@ -15,6 +15,9 @@ import CategoryForm from "@/components/forms/CategoryForm";
 import DeleteConfirmDialog from "@/components/dialogs/DeleteConfirmDialog";
 import { toast } from "@/hooks/use-toast";
 import { useActivityFilterStore } from "@/stores/activityFilterStore";
+
+/** Nombre d'activités affichées sur une carte avant le résumé « +N ». */
+const MAX_ACTIVITY_CHIPS = 3;
 
 const EMPTY_CATEGORY_STATS: CategoryStatistics = {
   totalCategories: 0,
@@ -32,10 +35,20 @@ export default function Categories() {
   const [editItem, setEditItem] = useState<Category | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Category | null>(null);
+  const [statsLoaded, setStatsLoaded] = useState(false);
+  // Par défaut, seules les catégories qui ont des sorties sont affichées.
+  const [showEmpty, setShowEmpty] = useState(false);
 
   const statsByCategoryId = useMemo(() => {
     return new Map(categoryStats.items.map((item) => [item.categoryId, item]));
   }, [categoryStats.items]);
+
+  const hasValue = (category: Category) => {
+    const stat = statsByCategoryId.get(category.id);
+    return Boolean(stat && (stat.count > 0 || stat.total > 0));
+  };
+  const emptyCount = statsLoaded ? categoryList.filter((category) => !hasValue(category)).length : 0;
+  const visibleCategories = showEmpty ? categoryList : categoryList.filter(hasValue);
 
   const refreshCategoryStats = async () => {
     try {
@@ -44,6 +57,8 @@ export default function Categories() {
     } catch (error) {
       console.error("Impossible de charger les statistiques categories depuis l'API.", error);
       setCategoryStats(EMPTY_CATEGORY_STATS);
+    } finally {
+      setStatsLoaded(true);
     }
   };
 
@@ -78,6 +93,8 @@ export default function Categories() {
   const handleCreate = async (payload: CategoryPayload) => {
     const created = await createCategory(payload);
     setCategoryList((prev) => [created, ...prev]);
+    // Une nouvelle catégorie n'a pas encore de sortie : on l'affiche quand même.
+    setShowEmpty(true);
     await refreshCategoryStats();
     toast({ title: "Categorie ajoutee", description: created.name });
   };
@@ -110,7 +127,19 @@ export default function Categories() {
     <div className="animate-fade-in">
       <Header title="Catégories" subtitle="Gérez vos catégories de sorties" />
       <div className="p-6 space-y-6">
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {emptyCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowEmpty((value) => !value)}
+              aria-pressed={showEmpty}
+              className="flex items-center gap-2 px-3 py-2 rounded-lg border text-sm transition-colors hover:bg-secondary"
+              style={{ borderColor: "hsl(var(--border))", color: "hsl(var(--muted-foreground))" }}
+            >
+              {showEmpty ? <EyeOff size={15} /> : <Eye size={15} />}
+              {showEmpty ? "Masquer" : "Afficher"} les categories sans sortie ({emptyCount})
+            </button>
+          )}
           <button
             onClick={() => {
               setEditItem(null);
@@ -123,11 +152,21 @@ export default function Categories() {
           </button>
         </div>
 
+        {statsLoaded && visibleCategories.length === 0 && (
+          <div className="stat-card text-sm text-center py-8" style={{ color: "hsl(var(--muted-foreground))" }}>
+            Aucune categorie avec des sorties pour le moment.
+            {emptyCount > 0 && " Utilisez « Afficher les categories sans sortie » pour voir les autres."}
+          </div>
+        )}
+
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {categoryList.map((category) => {
+          {visibleCategories.map((category) => {
             const categoryStat = statsByCategoryId.get(category.id);
             const total = categoryStat?.total ?? 0;
             const count = categoryStat?.count ?? 0;
+            const usedBy = categoryStat?.activities ?? [];
+            const shownActivities = usedBy.slice(0, MAX_ACTIVITY_CHIPS);
+            const hiddenActivities = usedBy.slice(MAX_ACTIVITY_CHIPS);
             const widthPercent = categoryStats.maxCategoryTotal > 0 ? Math.min(100, (total / categoryStats.maxCategoryTotal) * 100) : 0;
 
             return (
@@ -157,6 +196,38 @@ export default function Categories() {
                 <div className="mt-3 h-1 rounded-full" style={{ background: "hsl(var(--border))" }}>
                   <div className="h-full rounded-full" style={{ background: category.color || "hsl(var(--primary))", width: `${widthPercent}%` }} />
                 </div>
+                {usedBy.length > 0 && (
+                  <div className="mt-3">
+                    <p className="text-[11px] mb-1.5" style={{ color: "hsl(var(--muted-foreground))" }}>
+                      Utilisee par {usedBy.length} activite{usedBy.length > 1 ? "s" : ""}
+                    </p>
+                    <div className="flex flex-wrap gap-1">
+                      {shownActivities.map((usage) => (
+                        <span
+                          key={usage.activityId}
+                          title={`${usage.name} : ${formatCurrency(usage.total)} (${usage.count} sortie${usage.count > 1 ? "s" : ""})`}
+                          className="max-w-full truncate rounded-full border px-2 py-0.5 text-[11px] font-medium"
+                          style={{
+                            borderColor: (category.color || "#8b5cf6") + "55",
+                            background: (category.color || "#8b5cf6") + "15",
+                            color: "hsl(var(--foreground))",
+                          }}
+                        >
+                          {usage.name}
+                        </span>
+                      ))}
+                      {hiddenActivities.length > 0 && (
+                        <span
+                          title={hiddenActivities.map((usage) => `${usage.name} : ${formatCurrency(usage.total)}`).join(", ")}
+                          className="rounded-full border px-2 py-0.5 text-[11px]"
+                          style={{ borderColor: "hsl(var(--border))", color: "hsl(var(--muted-foreground))" }}
+                        >
+                          +{hiddenActivities.length}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             );
           })}
@@ -179,7 +250,7 @@ export default function Categories() {
                 </tr>
               </thead>
               <tbody>
-                {categoryList.map((category) => {
+                {visibleCategories.map((category) => {
                   const categoryStat = statsByCategoryId.get(category.id);
                   const categoryTotal = categoryStat?.total ?? 0;
                   const count = categoryStat?.count ?? 0;

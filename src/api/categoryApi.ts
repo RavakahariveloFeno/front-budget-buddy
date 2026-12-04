@@ -10,10 +10,19 @@ export interface CategoryPayload {
   color?: string;
 }
 
+export interface CategoryActivityUsage {
+  activityId: string;
+  name: string;
+  total: number;
+  count: number;
+}
+
 export interface CategoryStatItem {
   categoryId: string;
   total: number;
   count: number;
+  /** Activités dont les sorties utilisent la catégorie (total décroissant). */
+  activities: CategoryActivityUsage[];
 }
 
 export interface CategoryStatistics {
@@ -53,10 +62,28 @@ function mapCategoryStatItem(item: unknown): CategoryStatItem | null {
     return null;
   }
 
+  const activities: CategoryActivityUsage[] = Array.isArray(record.activities)
+    ? record.activities.flatMap((entry): CategoryActivityUsage[] => {
+        if (!entry || typeof entry !== "object") return [];
+        const usage = entry as Record<string, unknown>;
+        const activityId = String(usage.activityId ?? "");
+        if (!activityId) return [];
+        const usageTotal = Number(usage.total ?? 0);
+        const usageCount = Number(usage.count ?? 0);
+        return [{
+          activityId,
+          name: String(usage.name ?? ""),
+          total: Number.isFinite(usageTotal) ? usageTotal : 0,
+          count: Number.isFinite(usageCount) ? usageCount : 0,
+        }];
+      })
+    : [];
+
   return {
     categoryId,
     total: Number.isFinite(total) ? total : 0,
     count: Number.isFinite(count) ? count : 0,
+    activities,
   };
 }
 
@@ -144,6 +171,24 @@ export async function createCategory(payload: CategoryPayload): Promise<Category
   }
 
   return category;
+}
+
+export function sortCategoriesByName(categories: Category[]): Category[] {
+  return [...categories].sort((a, b) => a.name.localeCompare(b.name, "fr"));
+}
+
+/** Valeur du sélecteur quand aucune catégorie n'est choisie. */
+export const NO_CATEGORY_VALUE = "none";
+
+/** Options du sélecteur de catégorie, identiques au formulaire de sortie. */
+export function toCategoryOptions(categories: Category[]): { value: string; label: string }[] {
+  return [
+    { value: NO_CATEGORY_VALUE, label: "Aucune" },
+    ...categories.map((category) => ({
+      value: category.id,
+      label: `${category.icon || ""} ${category.name}`.trim(),
+    })),
+  ];
 }
 
 export async function updateCategory(id: string, payload: CategoryPayload): Promise<Category> {

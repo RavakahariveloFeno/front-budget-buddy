@@ -42,7 +42,7 @@ import {
   type IntelligenceBudgetSimulationResult,
 } from "@/api/intelligenceApi";
 import { formatCurrency } from "@/data/staticData";
-import { useActivityFilterStore } from "@/stores/activityFilterStore";
+import { useIntelligenceActivityId } from "@/components/intelligence/IntelligenceActivityScope";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -234,16 +234,14 @@ function ProjectionChart({
 }
 
 export default function BudgetSimulationPanel() {
-  const activityId = useActivityFilterStore(
-    (state) => state.selectedActivityId,
-  );
+  const activityId = useIntelligenceActivityId();
   const userId = getCurrentUserId();
   const queryClient = useQueryClient();
-  const scope = activityId ?? "all";
+  const scope = activityId;
   const snapshotKey = ["pilgo-intelligence", "simulation", userId, scope];
   const snapshot = useQuery({
     queryKey: snapshotKey,
-    queryFn: () => getIntelligenceBudgetSimulation(activityId ?? undefined),
+    queryFn: () => getIntelligenceBudgetSimulation(activityId),
     enabled: Boolean(userId),
     staleTime: 60_000,
   });
@@ -286,7 +284,7 @@ export default function BudgetSimulationPanel() {
     queryFn: () =>
       previewIntelligenceBudgetSimulation(
         debouncedConfiguration,
-        activityId ?? undefined,
+        activityId,
       ),
     enabled: Boolean(userId) && Boolean(snapshot.data),
     staleTime: 5_000,
@@ -305,12 +303,12 @@ export default function BudgetSimulationPanel() {
             payload.id,
             payload.name,
             payload.config,
-            activityId ?? undefined,
+            activityId,
           )
         : saveIntelligenceBudgetSimulation(
             payload.name,
             payload.config,
-            activityId ?? undefined,
+            activityId,
           ),
     onSuccess: async (scenario) => {
       setSelectedScenarioId(scenario.id);
@@ -319,7 +317,7 @@ export default function BudgetSimulationPanel() {
   });
   const remove = useMutation({
     mutationFn: (id: string) =>
-      deleteIntelligenceBudgetSimulation(id, activityId ?? undefined),
+      deleteIntelligenceBudgetSimulation(id, activityId),
     onSuccess: async () => {
       setSelectedScenarioId(null);
       setName("Mon scénario");

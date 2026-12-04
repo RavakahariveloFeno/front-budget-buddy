@@ -32,7 +32,7 @@ const METHOD_LABEL: Record<ForecastMethod, string> = {
   TENSORFLOW_JS: "Modèle TensorFlow.js évalué",
 };
 import { formatCurrency } from "@/data/staticData";
-import { useActivityFilterStore } from "@/stores/activityFilterStore";
+import { useIntelligenceActivityId } from "@/components/intelligence/IntelligenceActivityScope";
 import {
   CATEGORY_FALLBACK_COLORS,
   CHART_TOOLTIP_STYLE as TOOLTIP_STYLE,
@@ -99,12 +99,12 @@ function ForecastLoading() {
 }
 
 export default function ExpenseForecastPanel() {
-  const selectedActivityId = useActivityFilterStore((state) => state.selectedActivityId);
+  const selectedActivityId = useIntelligenceActivityId();
   const currentUserId = getCurrentUserId();
 
   const forecastQuery = useQuery({
-    queryKey: ["pilgo-intelligence", "forecast", currentUserId, selectedActivityId ?? "all"],
-    queryFn: () => getIntelligenceForecast(selectedActivityId ?? undefined),
+    queryKey: ["pilgo-intelligence", "forecast", currentUserId, selectedActivityId],
+    queryFn: () => getIntelligenceForecast(selectedActivityId),
     enabled: Boolean(currentUserId),
     staleTime: 60_000,
   });
