@@ -14,17 +14,15 @@ import {
 } from "lucide-react";
 import ComparativePanel from "@/components/intelligence/comparative/ComparativePanel";
 import { useIntelligenceNotifications, type NotificationTab } from "@/hooks/useIntelligenceNotifications";
-import { useIntelligenceActivities } from "@/hooks/useIntelligenceActivities";
+import { useScopeActivities } from "@/hooks/useScopeActivities";
 import Header from "@/components/layout/Header";
 import AnomalyDetectionPanel from "@/components/intelligence/AnomalyDetectionPanel";
 import BehaviorPanel from "@/components/intelligence/BehaviorPanel";
 import BudgetSimulationPanel from "@/components/intelligence/BudgetSimulationPanel";
 import ExpenseForecastPanel from "@/components/intelligence/ExpenseForecastPanel";
 import HealthPanel from "@/components/intelligence/HealthPanel";
-import {
-  ActivityScopeSwitcher,
-  IntelligenceActivityProvider,
-} from "@/components/intelligence/IntelligenceActivityScope";
+import { IntelligenceActivityProvider } from "@/components/intelligence/IntelligenceActivityScope";
+import ActivityScopeSwitcher from "@/components/layout/ActivityScopeSwitcher";
 import RecurringPanel from "@/components/intelligence/RecurringPanel";
 import SavingPanel from "@/components/intelligence/SavingPanel";
 import { Button } from "@/components/ui/button";
@@ -57,7 +55,7 @@ export default function Intelligence() {
     selectedActivityId,
     visibleActivities,
     isLoading: activitiesLoading,
-  } = useIntelligenceActivities();
+  } = useScopeActivities();
 
   // « Toutes les activités » : les analyses ne sont jamais combinées. Chaque
   // activité a sa propre analyse, l'utilisateur passe de l'une à l'autre.

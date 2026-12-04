@@ -1,5 +1,6 @@
 ﻿import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
+import { useModuleScope } from "@/pages/modules/moduleScope";
 import { Calendar, dateFnsLocalizer, View, Views } from "react-big-calendar";
 import { format, parse, startOfWeek, getDay } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -12,7 +13,6 @@ import FormDialog from "@/components/dialogs/FormDialog";
 import FormFieldInput from "@/components/dialogs/FormField";
 import SelectField from "@/components/dialogs/SelectField";
 import { createCalendarEvent, deleteCalendarEvent, getCalendarEvents, updateCalendarEvent } from "@/api/calendarApi";
-import { useActivityFilterStore } from "@/stores/activityFilterStore";
 import { getActivities } from "@/api/activityApi";
 import { getActivityModules } from "@/api/moduleApi";
 import { getCategories } from "@/api/categoryApi";
@@ -79,7 +79,10 @@ function startOfDayIso(dateStr: string) {
 
 export default function AgendaPage() {
   const { activityId } = useParams<{ activityId: string }>();
-  const selectedActivityId = useActivityFilterStore((s) => s.selectedActivityId);
+  // Activité de la barre du module (URL), ou toutes les activités quand
+  // l'option « Toutes » de la barre est choisie. Le header n'intervient pas.
+  const { showAllActivities: moduleShowsAll } = useModuleScope();
+  const selectedActivityId: string | null = moduleShowsAll ? null : activityId ?? null;
   const events = useCalendarStore((s) => s.events);
   const setAllEvents = useCalendarStore((s) => s.setAllEvents);
   const setEventsForActivity = useCalendarStore((s) => s.setEventsForActivity);

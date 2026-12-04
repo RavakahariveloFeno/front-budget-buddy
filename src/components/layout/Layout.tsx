@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Outlet, useNavigate } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import MobileSidebarDrawer from "./MobileSidebarDrawer";
 import { MobileMenuProvider } from "./mobile-menu";
 import { clearSessionToken } from "@/api/authApi";
-import { useActivityFilterStore } from "@/stores/activityFilterStore";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,8 +16,6 @@ import {
 
 export default function Layout() {
   const navigate = useNavigate();
-  const location = useLocation();
-  const setSelectedActivityId = useActivityFilterStore((state) => state.setSelectedActivityId);
   const [disabledModalOpen, setDisabledModalOpen] = useState(false);
   const [disabledMessage, setDisabledMessage] = useState<string>(
     "Votre compte a été désactivé. Veuillez contacter l’administrateur.",
@@ -36,12 +33,8 @@ export default function Layout() {
     return () => window.removeEventListener("bb:account-disabled", handler as EventListener);
   }, []);
 
-  useEffect(() => {
-    const match = location.pathname.match(/^\/activities\/([^/]+)\/modules\//);
-    if (match?.[1]) {
-      setSelectedActivityId(match[1]);
-    }
-  }, [location.pathname, setSelectedActivityId]);
+  // Ouvrir un module ne modifie pas le filtre d'activité du header : l'activité
+  // consultée se choisit dans la barre d'activités du module (voir ModuleMenuPage).
 
   return (
     <MobileMenuProvider>

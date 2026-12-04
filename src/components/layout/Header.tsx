@@ -322,6 +322,9 @@ function buildCalendarAlerts(events: CalendarEvent[], now: Date, selectedActivit
 export default function Header({ title, subtitle }: HeaderProps) {
   const navigate = useNavigate();
   const location = useLocation();
+  // Dans un module, l'activité se choisit dans la barre du module : le header ne
+  // garde que le titre (à gauche), les notifications et le profil (à droite).
+  const isInModule = /^\/activities\/[^/]+\/modules\//.test(location.pathname);
   const { toggle: toggleMobileMenu } = useMobileMenu();
   const { selectedActivityId, setSelectedActivityId, clearSelectedActivityId } = useActivityFilterStore();
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -661,6 +664,7 @@ export default function Header({ title, subtitle }: HeaderProps) {
         </div>
       </div>
       <div className="flex items-center gap-3 flex-wrap justify-end">
+        {!isInModule && (
         <Select
           value={selectedActivityId ?? ALL_ACTIVITIES_VALUE}
           onValueChange={(value) => {
@@ -695,7 +699,8 @@ export default function Header({ title, subtitle }: HeaderProps) {
             ))}
           </SelectContent>
         </Select>
-        {superAdmin && (
+        )}
+        {superAdmin && !isInModule && (
           <Select
             value={actingUserId ? actingUserId : "__self__"}
             onValueChange={(value) => {
