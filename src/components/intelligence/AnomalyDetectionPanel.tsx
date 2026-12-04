@@ -11,7 +11,7 @@ import {
 import { formatCurrency, formatDate } from "@/data/staticData";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
-import { useActivityFilterStore } from "@/stores/activityFilterStore";
+import { useIntelligenceActivityId } from "@/components/intelligence/IntelligenceActivityScope";
 
 const ANOMALY_PAGE_SIZE = 10;
 const ANOMALY_REFETCH_INTERVAL_MS = 120_000;
@@ -30,7 +30,7 @@ function getStateLabel(anomaly: IntelligenceAnomaly): string {
 
 export default function AnomalyDetectionPanel() {
   const queryClient = useQueryClient();
-  const selectedActivityId = useActivityFilterStore((state) => state.selectedActivityId);
+  const selectedActivityId = useIntelligenceActivityId();
   const [anomalyPage, setAnomalyPage] = useState(1);
 
   useEffect(() => {
@@ -42,14 +42,14 @@ export default function AnomalyDetectionPanel() {
     "pilgo-intelligence",
     "anomalies",
     currentUserId,
-    selectedActivityId ?? "all",
+    selectedActivityId,
     anomalyPage,
     ANOMALY_PAGE_SIZE,
   ];
 
   const anomaliesQuery = useQuery({
     queryKey: anomaliesKey,
-    queryFn: () => getIntelligenceAnomalies(selectedActivityId ?? undefined, anomalyPage, ANOMALY_PAGE_SIZE),
+    queryFn: () => getIntelligenceAnomalies(selectedActivityId, anomalyPage, ANOMALY_PAGE_SIZE),
     enabled: Boolean(currentUserId),
     placeholderData: keepPreviousData,
     refetchInterval: ANOMALY_REFETCH_INTERVAL_MS,
@@ -77,7 +77,7 @@ export default function AnomalyDetectionPanel() {
   });
 
   const markAllSeenMutation = useMutation({
-    mutationFn: () => markAllIntelligenceAnomaliesAsSeen(selectedActivityId ?? undefined),
+    mutationFn: () => markAllIntelligenceAnomaliesAsSeen(selectedActivityId),
     onSuccess: refreshAnomalyQueries,
     onError: notifyError,
   });

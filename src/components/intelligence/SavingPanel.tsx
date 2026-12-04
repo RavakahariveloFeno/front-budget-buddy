@@ -29,7 +29,7 @@ import {
   type SavingTrend,
 } from "@/api/intelligenceApi";
 import { formatCurrency } from "@/data/staticData";
-import { useActivityFilterStore } from "@/stores/activityFilterStore";
+import { useIntelligenceActivityId } from "@/components/intelligence/IntelligenceActivityScope";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CHART_TOOLTIP_STYLE as TOOLTIP_STYLE } from "@/components/intelligence/chartTheme";
@@ -135,13 +135,13 @@ function scenarioReach(
 }
 
 export default function SavingPanel() {
-  const selectedActivityId = useActivityFilterStore((state) => state.selectedActivityId);
+  const selectedActivityId = useIntelligenceActivityId();
   const currentUserId = getCurrentUserId();
   const [targetInput, setTargetInput] = useState<string>("");
 
   const savingQuery = useQuery({
-    queryKey: ["pilgo-intelligence", "saving", currentUserId, selectedActivityId ?? "all"],
-    queryFn: () => getIntelligenceSaving(selectedActivityId ?? undefined),
+    queryKey: ["pilgo-intelligence", "saving", currentUserId, selectedActivityId],
+    queryFn: () => getIntelligenceSaving(selectedActivityId),
     enabled: Boolean(currentUserId),
     staleTime: 60_000,
   });
