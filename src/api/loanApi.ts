@@ -171,10 +171,9 @@ export async function getLoans(params?: LoanQueryParams): Promise<Loan[] | Pagin
   if (params?.limit) {
     query.set("limit", String(params.limit));
   }
-  const hasQuery = Boolean(query.toString());
-  const url = hasQuery
-    ? `${LOAN_API_URL}/user/${encodeURIComponent(userId)}?${query.toString()}`
-    : LOAN_API_URL;
+  // Always use the per-user route: the bare LOAN_API_URL lists every user's loans.
+  const queryString = query.toString();
+  const url = `${LOAN_API_URL}/user/${encodeURIComponent(userId)}${queryString ? `?${queryString}` : ""}`;
 
   const response = await fetch(url, {
     headers: buildAuthHeaders(),

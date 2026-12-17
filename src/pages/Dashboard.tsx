@@ -2,18 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Activity as ActivityIcon,
   ArrowLeftRight,
-  Banknote,
   CreditCard,
   HandCoins,
-  Smartphone,
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
 import {
   Area,
   AreaChart,
-  Bar,
-  BarChart,
   CartesianGrid,
   Cell,
   Legend,
@@ -33,53 +29,6 @@ import { formatCurrency, formatDate } from "@/data/staticData";
 import type { Investment, Loan } from "@/data/staticData";
 import { compareByMostRecent } from "@/lib/recent-sort";
 import { useActivityFilterStore } from "@/stores/activityFilterStore";
-
-/* Helpers */
-
-function CircularProgress({
-  value,
-  color,
-  size = 64,
-  strokeWidth = 5,
-}: {
-  value: number;
-  color: string;
-  size?: number;
-  strokeWidth?: number;
-}) {
-  const r = (size - strokeWidth * 2) / 2;
-  const circ = 2 * Math.PI * r;
-  const dash = (Math.min(100, Math.max(0, value)) / 100) * circ;
-
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox={`0 0 ${size} ${size}`}
-      style={{ transform: "rotate(-90deg)" }}
-    >
-      <circle
-        cx={size / 2}
-        cy={size / 2}
-        r={r}
-        fill="none"
-        strokeWidth={strokeWidth}
-        stroke="hsl(var(--border))"
-      />
-      <circle
-        cx={size / 2}
-        cy={size / 2}
-        r={r}
-        fill="none"
-        strokeWidth={strokeWidth}
-        stroke={color}
-        strokeDasharray={`${dash} ${circ}`}
-        strokeLinecap="round"
-        style={{ transition: "stroke-dasharray 0.8s ease" }}
-      />
-    </svg>
-  );
-}
 
 /* StatCard */
 
@@ -234,6 +183,7 @@ export default function Dashboard() {
   const [balanceOverview, setBalanceOverview] = useState<BalanceOverview | null>(null);
   const [investmentList, setInvestmentList] = useState<Investment[]>([]);
   const [loanList, setLoanList] = useState<Loan[]>([]);
+  const [isStatsLoading, setIsStatsLoading] = useState(true);
 
   const recentTransactions = useMemo(
     () =>
@@ -308,17 +258,17 @@ export default function Dashboard() {
   }, [dashboard.activities]);
 
   const recentActions = useMemo(() => {
-    const filteredInvestments = selectedActivityId
-      ? investmentList.filter(
+    const filteredInvestments = isAllActivitiesSelected
+      ? investmentList
+      : investmentList.filter(
           (investment) =>
             investment.fromActivityId === selectedActivityId ||
             investment.toActivityId === selectedActivityId,
-        )
-      : investmentList;
+        );
 
-    const filteredLoans = selectedActivityId
-      ? loanList.filter((loan) => loan.activityId === selectedActivityId)
-      : loanList;
+    const filteredLoans = isAllActivitiesSelected
+      ? loanList
+      : loanList.filter((loan) => loan.activityId === selectedActivityId);
 
     const loanActions: RecentAction[] = filteredLoans.map((loan) => ({
       id: loan.id,
@@ -375,7 +325,7 @@ export default function Dashboard() {
     ];
 
     return merged.sort(compareByMostRecent<RecentAction>(["createdAt", "date"])).slice(0, 6);
-  }, [activityNameById, investmentList, loanList, recentTransactions, selectedActivityId]);
+  }, [activityNameById, investmentList, isAllActivitiesSelected, loanList, recentTransactions, selectedActivityId]);
 
   const activeLoans = useMemo(
     () =>
@@ -409,27 +359,6 @@ export default function Dashboard() {
   const totalTrackedBalance = displayedBalanceBreakdown
     ? displayedBalanceBreakdown.card.total + displayedBalanceBreakdown.cash.total + displayedBalanceBreakdown.mobile.total
     : dashboard.totals.balance;
-  const savingsRate =
-    dashboard.totals.income > 0
-      ? Math.round((dashboard.totals.balance / dashboard.totals.income) * 100)
-      : 0;
-
-  const insights = useMemo(() => {
-    const paymentTotal =
-      dashboard.paymentBalances.cash +
-      dashboard.paymentBalances.card +
-      dashboard.paymentBalances.mobile;
-    const formatShare = (amount: number) =>
-      `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 }).format(
-        paymentTotal > 0 ? (amount / paymentTotal) * 100 : 0,
-      )}%`;
-
-    return [
-      { label: "Part espèces", value: formatShare(dashboard.paymentBalances.cash), icon: Banknote },
-      { label: "Part carte", value: formatShare(dashboard.paymentBalances.card), icon: CreditCard },
-      { label: "Part mobile", value: formatShare(dashboard.paymentBalances.mobile), icon: Smartphone },
-    ];
-  }, [dashboard]);
 
   /* Expense ratio (income vs expense) for the hero bar */
   const expenseBarWidth = useMemo(() => {
@@ -441,45 +370,80 @@ export default function Dashboard() {
     };
   }, [dashboard.totals.income, dashboard.totals.expense]);
 
+  // Activity-scoped statistics: the only request that depends on the selected
+  // activity, so it is the only one replayed when the activity changes.
   useEffect(() => {
-    const loadDashboard = async () => {
-      try {
-        const [stats, investments, remoteLoans, paymentHistory, balances] = await Promise.all([
-          getDashboardStats({ activityId: selectedActivityId ?? undefined }),
-          getInvestments(),
-          getLoans(),
-          getLoanPaymentHistory(),
-          getBalanceOverview().catch(() => null),
-        ]);
+    let cancelled = false;
+    setIsStatsLoading(true);
 
-        const paymentsByLoanId = new Map(paymentHistory.map((item) => [item.loanId, item.payments]));
-
-        const mergedLoans = remoteLoans.map((loan) => {
-          const payments = [...(paymentsByLoanId.get(loan.id) || loan.payments || [])];
-          return { ...loan, payments };
-        });
-
-        setDashboard(stats);
-        setBalanceOverview(balances);
-        setInvestmentList(investments);
-        setLoanList(mergedLoans);
-      } catch (error) {
+    getDashboardStats({ activityId: selectedActivityId ?? undefined })
+      .then((stats) => {
+        if (!cancelled) setDashboard(stats);
+      })
+      .catch((error) => {
+        if (cancelled) return;
         console.error("Impossible de charger les statistiques dashboard depuis l'API.", error);
         setDashboard(EMPTY_DASHBOARD);
-        setBalanceOverview(null);
-        setInvestmentList([]);
-        setLoanList([]);
-      }
-    };
+      })
+      .finally(() => {
+        if (!cancelled) setIsStatsLoading(false);
+      });
 
-    loadDashboard();
+    return () => {
+      cancelled = true;
+    };
   }, [selectedActivityId]);
+
+  // Not activity-scoped (filtered in the page), so loaded once per visit.
+  // Each block is shown as soon as its own data arrives.
+  useEffect(() => {
+    let cancelled = false;
+
+    getBalanceOverview()
+      .then((balances) => {
+        if (!cancelled) setBalanceOverview(balances);
+      })
+      .catch(() => {
+        if (!cancelled) setBalanceOverview(null);
+      });
+
+    getInvestments()
+      .then((investments) => {
+        if (!cancelled) setInvestmentList(investments);
+      })
+      .catch((error) => {
+        console.error("Impossible de charger les investissements.", error);
+      });
+
+    Promise.all([getLoans(), getLoanPaymentHistory()])
+      .then(([remoteLoans, paymentHistory]) => {
+        if (cancelled) return;
+        const paymentsByLoanId = new Map(paymentHistory.map((item) => [item.loanId, item.payments]));
+        setLoanList(
+          remoteLoans.map((loan) => ({
+            ...loan,
+            payments: [...(paymentsByLoanId.get(loan.id) || loan.payments || [])],
+          })),
+        );
+      })
+      .catch((error) => {
+        console.error("Impossible de charger les prêts.", error);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <div className="animate-fade-in">
       <Header title="Tableau de bord" subtitle="Vue d'ensemble de votre activité" />
 
-      <div className="space-y-6 p-6">
+      <div
+        className="space-y-6 p-6 transition-opacity duration-300"
+        style={{ opacity: isStatsLoading ? 0.6 : 1 }}
+        aria-busy={isStatsLoading}
+      >
 
         {/* Hero + Stat Cards */}
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.4fr_1fr]">
@@ -510,15 +474,6 @@ export default function Dashboard() {
                     {formatCurrency(totalAvailableBalance)}
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">Total suivi : {formatCurrency(totalTrackedBalance)} · Non disponible : {formatCurrency(totalUnavailableBalance)}</p>
-
-                  <div className="mt-4 flex gap-4 text-sm">
-                    <span className="badge-income">
-                      + {formatCurrency(dashboard.totals.income)}
-                    </span>
-                    <span className="badge-expense">
-                      - {formatCurrency(dashboard.totals.expense)}
-                    </span>
-                  </div>
                 </div>
 
                 {/* MIDDLE: proportion entrées / sorties */}
@@ -627,36 +582,6 @@ export default function Dashboard() {
                     </div>
                   </div>
                 </div>
-              </div>
-
-              {/* Insight chips */}
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                {insights.map((item, index) => (
-                  <div
-                    key={item.label}
-                    className="rounded-xl border px-4 py-3 animate-fade-in transition-all duration-300 hover:border-primary/50 hover:shadow-lg"
-                    style={{
-                      animationDelay: `${120 + index * 60}ms`,
-                      animationFillMode: "both",
-                      borderColor: "hsl(var(--border))",
-                      background: "hsl(var(--background) / 0.2)",
-                    }}
-                  >
-                    <div
-                      className="mb-2 flex items-center gap-2 text-xs"
-                      style={{ color: "hsl(var(--muted-foreground))" }}
-                    >
-                      <item.icon size={14} />
-                      {item.label}
-                    </div>
-                    <p
-                      className="text-lg font-display font-semibold"
-                      style={{ color: "hsl(var(--foreground))" }}
-                    >
-                      {item.value}
-                    </p>
-                  </div>
-                ))}
               </div>
             </div>
           </section>
@@ -1053,9 +978,6 @@ export default function Dashboard() {
                 >
                   Emprunts et récupérations
                 </p>
-                <span className="badge-purple">
-                  {formatCurrency(dashboard.totals.investments)}
-                </span>
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {/* Active loans */}
@@ -1199,190 +1121,6 @@ export default function Dashboard() {
                 </div>
               </div>
             </div>
-
-            {/* ── Analyse du solde (replaced "Activites les plus exposees") ── */}
-            <div className="stat-card">
-              <div className="mb-4 flex items-center justify-between">
-                <p
-                  className="font-display font-semibold"
-                  style={{ color: "hsl(var(--foreground))" }}
-                >
-                  Analyse du solde
-                </p>
-                  <span className="badge-income">Synthèse</span>
-              </div>
-
-              <div className="space-y-4">
-                {/* Entrées row */}
-                <div>
-                  <div
-                    className="mb-1.5 flex items-center justify-between text-xs"
-                    style={{ color: "hsl(var(--muted-foreground))" }}
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <TrendingUp size={11} style={{ color: "hsl(var(--primary))" }} />
-                      <span>Entrées</span>
-                    </div>
-                    <span
-                      className="font-semibold"
-                      style={{ color: "hsl(var(--primary))" }}
-                    >
-                      {formatCurrency(dashboard.totals.income)}
-                    </span>
-                  </div>
-                  <div
-                    className="h-2 overflow-hidden rounded-full"
-                    style={{ background: "hsl(var(--border))" }}
-                  >
-                    <div
-                      className="h-full rounded-full transition-all duration-700"
-                      style={{ width: "100%", background: "var(--gradient-primary)" }}
-                    />
-                  </div>
-                </div>
-
-                {/* Sorties row */}
-                <div>
-                  <div
-                    className="mb-1.5 flex items-center justify-between text-xs"
-                    style={{ color: "hsl(var(--muted-foreground))" }}
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <TrendingDown size={11} style={{ color: "hsl(var(--destructive))" }} />
-                      <span>Sorties</span>
-                    </div>
-                    <span
-                      className="font-semibold"
-                      style={{ color: "hsl(var(--destructive))" }}
-                    >
-                      {formatCurrency(dashboard.totals.expense)}
-                    </span>
-                  </div>
-                  <div
-                    className="h-2 overflow-hidden rounded-full"
-                    style={{ background: "hsl(var(--border))" }}
-                  >
-                    <div
-                      className="h-full rounded-full transition-all duration-700"
-                      style={{
-                        width: `${dashboard.totals.income > 0
-                          ? Math.min(
-                            100,
-                            Math.round(
-                              (dashboard.totals.expense /
-                                dashboard.totals.income) *
-                              100,
-                            ),
-                          )
-                          : 0
-                          }%`,
-                        background: "var(--gradient-danger)",
-                      }}
-                    />
-                  </div>
-                </div>
-
-                {/* Prêts actifs row */}
-                <div>
-                  <div
-                    className="mb-1.5 flex items-center justify-between text-xs"
-                    style={{ color: "hsl(var(--muted-foreground))" }}
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <CreditCard size={11} style={{ color: "hsl(var(--warning))" }} />
-                      <span>Prêts actifs</span>
-                    </div>
-                    <span
-                      className="font-semibold"
-                      style={{ color: "hsl(var(--warning))" }}
-                    >
-                      {formatCurrency(dashboard.totals.activeLoans)}
-                    </span>
-                  </div>
-                  <div
-                    className="h-2 overflow-hidden rounded-full"
-                    style={{ background: "hsl(var(--border))" }}
-                  >
-                    <div
-                      className="h-full rounded-full transition-all duration-700"
-                      style={{
-                        width: `${dashboard.totals.income > 0
-                          ? Math.min(
-                            100,
-                            Math.round(
-                              (dashboard.totals.activeLoans /
-                                dashboard.totals.income) *
-                              100,
-                            ),
-                          )
-                          : 0
-                          }%`,
-                        background: "var(--gradient-warning)",
-                      }}
-                    />
-                  </div>
-                </div>
-
-                {/* Divider */}
-                <div
-                  className="border-t"
-                  style={{ borderColor: "hsl(var(--border))" }}
-                />
-
-                {/* Net balance + savings rate gauge */}
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p
-                      className="text-xs"
-                      style={{ color: "hsl(var(--muted-foreground))" }}
-                    >
-                      Solde net
-                    </p>
-                    <p
-                      className="text-xl font-bold font-display"
-                      style={{
-                        color:
-                          dashboard.totals.balance >= 0
-                            ? "hsl(var(--primary))"
-                            : "hsl(var(--destructive))",
-                      }}
-                    >
-                      {formatCurrency(dashboard.totals.balance)}
-                    </p>
-                  </div>
-                  {/* Savings rate circular gauge */}
-                  <div className="relative">
-                    <CircularProgress
-                      value={savingsRate}
-                      color={
-                        savingsRate >= 0
-                          ? "hsl(var(--primary))"
-                          : "hsl(var(--destructive))"
-                      }
-                      size={58}
-                      strokeWidth={5}
-                    />
-                    <div
-                      className="absolute inset-0 flex flex-col items-center justify-center"
-                      style={{ transform: "rotate(0deg)" }}
-                    >
-                      <span
-                        className="text-[11px] font-bold leading-none"
-                        style={{ color: "hsl(var(--foreground))" }}
-                      >
-                        {savingsRate}%
-                      </span>
-                      <span
-                        className="text-[9px] leading-none mt-0.5"
-                        style={{ color: "hsl(var(--muted-foreground))" }}
-                      >
-                        épargne
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
           </div>
         </div>
 
@@ -1397,22 +1135,8 @@ export default function Dashboard() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-            {(selectedActivityId && selectedActivityId !== "all"
-              ? dashboard.activities.filter(
-                  (activity) => activity.activityId === selectedActivityId
-                )
-              : dashboard.activities
-            ).map((activity, index) => {
+            {dashboard.activities.map((activity) => {
               const isPositive = activity.netAvailable >= 0;
-              const totalBalance =
-                activity.cashBalance + activity.cardBalance + activity.mobileBalance || 1;
-
-              const cashPct = Math.round(
-                (activity.cashBalance / totalBalance) * 100
-              );
-              const cardPct = Math.round((activity.cardBalance / totalBalance) * 100);
-              const mobilePct = Math.max(0, 100 - cashPct - cardPct);
-
               const netInvest =
                 activity.receivedInvestment - activity.sentInvestment;
 
@@ -1496,30 +1220,6 @@ export default function Dashboard() {
                       )}
                     </div>
                   </div>
-
-                  {/* CENTER: progress (cash vs card) */}
-                  {false && (<div className="hidden">
-                    <div className="h-2 flex rounded-full overflow-hidden bg-border">
-                      <div
-                        style={{ width: `${cashPct}%` }}
-                        className="bg-green-500 transition-all duration-700"
-                      />
-                      <div
-                        style={{ width: `${cardPct}%` }}
-                        className="bg-blue-500 transition-all duration-700"
-                      />
-                      <div
-                        style={{ width: `${mobilePct}%` }}
-                        className="bg-violet-500 transition-all duration-700"
-                      />
-                    </div>
-
-                    <div className="flex justify-between text-[10px] text-muted-foreground mt-1">
-                      <span>💵 {cashPct}%</span>
-                      <span>💳 {cardPct}%</span>
-                      <span>📱 {mobilePct}%</span>
-                    </div>
-                  </div>)}
 
                   {/* RIGHT: values */}
                   <div className="sm:text-right sm:w-[120px] sm:shrink-0">
