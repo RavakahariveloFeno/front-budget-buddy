@@ -7,7 +7,8 @@ const MIN_VISIBLE_MS = 300;
 
 export default function GlobalTopLoader() {
   const pendingFetches = React.useSyncExternalStore(subscribeToPendingFetchCount, getPendingFetchCount, () => 0);
-  const queryFetching = useIsFetching();
+  // Background queries (menu badges, polling) opt out with meta.silentLoading.
+  const queryFetching = useIsFetching({ predicate: (query) => !query.meta?.silentLoading });
   const queryMutating = useIsMutating();
 
   const totalPending = pendingFetches + queryFetching + queryMutating;

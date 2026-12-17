@@ -1,7 +1,27 @@
 type Subscriber = () => void;
 
 let pendingCount = 0;
+let silentScopeDepth = 0;
 const subscribers = new Set<Subscriber>();
+
+/**
+ * Runs `start` with the global top loader disabled for every fetch it starts.
+ * Use it for background work (notifications, polling) that must not look like
+ * a page load.
+ *
+ * The scope is synchronous: only fetches called before `start` returns are
+ * silenced, so `start` must call the API functions directly (each one calling
+ * fetch before its first await), e.g. `() => [getA(), getB()] as const`.
+ * A fetch started later simply shows the loader as usual.
+ */
+export function runWithSilentFetches<T>(start: () => T): T {
+  silentScopeDepth += 1;
+  try {
+    return start();
+  } finally {
+    silentScopeDepth -= 1;
+  }
+}
 
 function notify(): void {
   subscribers.forEach((subscriber) => subscriber());
@@ -105,7 +125,7 @@ export function initFetchTracking(): void {
   const originalFetch = window.fetch.bind(window);
 
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-    const silent = isSilentRequest(init) || shouldIgnoreFetchInput(input);
+    const silent = silentScopeDepth > 0 || isSilentRequest(init) || shouldIgnoreFetchInput(input);
     if (!silent) {
       pendingCount += 1;
       notify();

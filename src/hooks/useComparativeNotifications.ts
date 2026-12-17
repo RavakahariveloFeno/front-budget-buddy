@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getCurrentUser, getCurrentUserId } from "@/api/authApi";
 import { getIntelligenceComparativeSummary } from "@/api/intelligenceApi";
 import { useIntelligenceNotificationStore } from "@/stores/intelligenceNotificationStore";
+import { runWithSilentFetches } from "@/lib/fetch-tracker";
 
 const EMPTY: string[] = [];
 
@@ -17,7 +18,9 @@ export function useComparativeNotifications(enabled: boolean) {
 
   const summaryQuery = useQuery({
     queryKey: ["pilgo-intelligence", "comparative-summary", currentUserId, profileId ?? "owner"],
-    queryFn: getIntelligenceComparativeSummary,
+    // Menu badge loaded in the background: it must not hold the top loader.
+    queryFn: () => runWithSilentFetches(getIntelligenceComparativeSummary),
+    meta: { silentLoading: true },
     enabled: Boolean(currentUserId) && enabled,
     staleTime: 60_000,
     refetchInterval: 120_000,

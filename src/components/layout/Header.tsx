@@ -11,6 +11,7 @@ import { getBudgets, getBudgetStatistics } from "@/api/budgetApi";
 import { getLoans } from "@/api/loanApi";
 import { getNotificationState, updateNotificationState } from "@/api/notificationApi";
 import { getCalendarEvents } from "@/api/calendarApi";
+import { runWithSilentFetches } from "@/lib/fetch-tracker";
 import type { Budget, Expense, Income, Loan } from "@/data/staticData";
 import { formatCurrency } from "@/data/staticData";
 import { useMobileMenu } from "./mobile-menu";
@@ -534,16 +535,19 @@ export default function Header({ title, subtitle }: HeaderProps) {
       setNotificationsLoading(true);
     }
 
-    const [recIncomeResult, recExpenseResult, incomesResult, expensesResult, budgetsResult, budgetStatsResult, loansResult, calendarEventsResult] = await Promise.allSettled([
-      getRecurringIncomes(),
-      getRecurringExpenses(),
-      getIncomes(),
-      getExpenses(),
-      getBudgets(),
-      getBudgetStatistics(),
-      getLoans(),
-      getCalendarEvents(selectedActivityId ?? undefined),
-    ]);
+    // Background work: keep the global top loader for the page's own requests.
+    const [recIncomeResult, recExpenseResult, incomesResult, expensesResult, budgetsResult, budgetStatsResult, loansResult, calendarEventsResult] = await Promise.allSettled(
+      runWithSilentFetches(() => [
+        getRecurringIncomes(),
+        getRecurringExpenses(),
+        getIncomes(),
+        getExpenses(),
+        getBudgets(),
+        getBudgetStatistics(),
+        getLoans(),
+        getCalendarEvents(selectedActivityId ?? undefined),
+      ] as const),
+    );
 
     const now = new Date();
     const today = getDayStart(now);

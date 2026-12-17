@@ -13,6 +13,7 @@ import {
 import { useScopeActivities } from "@/hooks/useScopeActivities";
 import { useIntelligenceNotificationStore } from "@/stores/intelligenceNotificationStore";
 import { useComparativeNotifications } from "@/hooks/useComparativeNotifications";
+import { runWithSilentFetches } from "@/lib/fetch-tracker";
 
 const TABS = ["anomalies", "forecast", "behavior", "health", "recurring", "saving"] as const;
 type AnalysisTab = (typeof TABS)[number];
@@ -50,7 +51,9 @@ export function useIntelligenceNotifications() {
   const summaries = useQueries({
     queries: requests.map(({ tab, activityId }) => ({
       queryKey: ["pilgo-intelligence", SUMMARY_SOURCES[tab].key, userId, activityId],
-      queryFn: () => SUMMARY_SOURCES[tab].fetch(activityId),
+      // Menu badges load in the background: they must not hold the top loader.
+      queryFn: () => runWithSilentFetches(() => SUMMARY_SOURCES[tab].fetch(activityId)),
+      meta: { silentLoading: true },
       enabled: Boolean(userId) && enabled,
       staleTime: 30_000,
       refetchInterval: 120_000,
