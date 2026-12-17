@@ -1,18 +1,11 @@
 ﻿import { useCallback, useMemo } from "react";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { getCurrentUser, getCurrentUserId } from "@/api/authApi";
-import {
-  getIntelligenceAnomalySummary,
-  getIntelligenceBehaviorSummary,
-  getIntelligenceForecastSummary,
-  getIntelligenceHealthSummary,
-  getIntelligenceRecurringSummary,
-  getIntelligenceSavingSummary,
-  getPilgoIntelligenceSettings,
-} from "@/api/intelligenceApi";
+import { getIntelligenceNotificationCounts, getPilgoIntelligenceSettings } from "@/api/intelligenceApi";
 import { useScopeActivities } from "@/hooks/useScopeActivities";
 import { useIntelligenceNotificationStore } from "@/stores/intelligenceNotificationStore";
 import { useComparativeNotifications } from "@/hooks/useComparativeNotifications";
+import { useDeferredStart } from "@/hooks/useDeferredStart";
 import { runWithSilentFetches } from "@/lib/fetch-tracker";
 
 const TABS = ["anomalies", "forecast", "behavior", "health", "recurring", "saving"] as const;
@@ -20,15 +13,10 @@ type AnalysisTab = (typeof TABS)[number];
 export type NotificationTab = AnalysisTab | "comparative";
 type TabCounts = Record<AnalysisTab, number>;
 
-/** Requête de résumé par onglet ; la clé reste celle utilisée par les panneaux pour l'invalidation. */
-const SUMMARY_SOURCES: Record<AnalysisTab, { key: string; fetch: (activityId: string) => Promise<number> }> = {
-  anomalies: { key: "summary", fetch: async (id) => (await getIntelligenceAnomalySummary(id)).attentionCount ?? 0 },
-  forecast: { key: "forecast-summary", fetch: async (id) => (await getIntelligenceForecastSummary(id)).alertCount ?? 0 },
-  behavior: { key: "behavior-summary", fetch: async (id) => (await getIntelligenceBehaviorSummary(id)).attentionCount ?? 0 },
-  health: { key: "health-summary", fetch: async (id) => (await getIntelligenceHealthSummary(id)).attentionCount ?? 0 },
-  recurring: { key: "recurring-summary", fetch: async (id) => (await getIntelligenceRecurringSummary(id)).attentionCount ?? 0 },
-  saving: { key: "saving-summary", fetch: async (id) => (await getIntelligenceSavingSummary(id)).attentionCount ?? 0 },
-};
+/** Délai avant le premier calcul des badges quand ils sont différés (menu latéral). */
+const DEFERRED_START_MS = 2_000;
+/** Les analyses sont coûteuses côté serveur : rafraîchissement espacé. */
+export const INTELLIGENCE_BADGES_REFETCH_MS = 5 * 60_000;
 
 const emptyCounts = (): TabCounts => ({ anomalies: 0, forecast: 0, behavior: 0, health: 0, recurring: 0, saving: 0 });
 
@@ -36,30 +24,32 @@ const emptyCounts = (): TabCounts => ({ anomalies: 0, forecast: 0, behavior: 0, 
  * Alertes non lues de Pilgo Intelligence (page et entrée du menu).
  * Les résumés sont calculés activité par activité, jamais sur les activités combinées :
  * avec « Toutes les activités », les badges des onglets sont la somme des activités.
+ *
+ * Tous les compteurs arrivent en une seule requête (au lieu de 6 par activité),
+ * hors chargeur global, sans rafraîchissement au retour sur l'onglet.
+ * `deferStart` (menu latéral) laisse d'abord la page charger ses propres données.
  */
-export function useIntelligenceNotifications() {
+export function useIntelligenceNotifications(options: { deferStart?: boolean } = {}) {
   const userId = getCurrentUserId();
   const profileId = getCurrentUser()?.profileId ?? null;
   const { scopeActivityIds } = useScopeActivities();
   const settings = useQuery({ queryKey: ["pilgo-intelligence", "settings", userId], queryFn: getPilgoIntelligenceSettings, enabled: Boolean(userId), staleTime: 15_000 });
   const enabled = Boolean(settings.data?.enabled);
+  const started = useDeferredStart(DEFERRED_START_MS, Boolean(options.deferStart));
 
-  const requests = useMemo(
-    () => scopeActivityIds.flatMap((activityId) => TABS.map((tab) => ({ tab, activityId }))),
-    [scopeActivityIds],
-  );
-  const summaries = useQueries({
-    queries: requests.map(({ tab, activityId }) => ({
-      queryKey: ["pilgo-intelligence", SUMMARY_SOURCES[tab].key, userId, activityId],
-      // Menu badges load in the background: they must not hold the top loader.
-      queryFn: () => runWithSilentFetches(() => SUMMARY_SOURCES[tab].fetch(activityId)),
-      meta: { silentLoading: true },
-      enabled: Boolean(userId) && enabled,
-      staleTime: 30_000,
-      refetchInterval: 120_000,
-    })),
+  const activityIds = useMemo(() => [...scopeActivityIds].sort(), [scopeActivityIds]);
+  const countsQuery = useQuery({
+    // Sous ["pilgo-intelligence", "summary"] : les panneaux qui invalident ce préfixe
+    // (ex. anomalies marquées comme vues) rafraîchissent aussi les badges.
+    queryKey: ["pilgo-intelligence", "summary", "badge-counts", userId, activityIds],
+    queryFn: () => runWithSilentFetches(() => getIntelligenceNotificationCounts(activityIds)),
+    meta: { silentLoading: true },
+    enabled: Boolean(userId) && enabled && started && activityIds.length > 0,
+    staleTime: 60_000,
+    refetchInterval: INTELLIGENCE_BADGES_REFETCH_MS,
+    refetchOnWindowFocus: false,
   });
-  const comparative = useComparativeNotifications(enabled);
+  const comparative = useComparativeNotifications(enabled && started);
 
   const scopeFor = useCallback(
     (activityId: string) => `${userId ?? "anonymous"}:${profileId ?? "owner"}:${activityId}`,
@@ -68,20 +58,15 @@ export function useIntelligenceNotifications() {
   const readIdsByScope = useIntelligenceNotificationStore((state) => state.readIds);
   const markIds = useIntelligenceNotificationStore((state) => state.markAsRead);
 
-  const summaryData = summaries.map((query) => query.data);
-  const summaryDataKey = JSON.stringify(summaryData);
-
   /** Nombre total d'alertes (lues ou non) par activité et par onglet. */
   const rawCountsByActivity = useMemo(() => {
+    const fetched = countsQuery.data?.activities ?? {};
     const result: Record<string, TabCounts> = {};
-    requests.forEach(({ tab, activityId }, index) => {
-      result[activityId] ??= emptyCounts();
-      result[activityId][tab] = summaryData[index] ?? 0;
-    });
+    for (const activityId of activityIds) {
+      result[activityId] = { ...emptyCounts(), ...fetched[activityId] };
+    }
     return result;
-    // summaryDataKey couvre le contenu de summaryData (nouveau tableau à chaque rendu).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [requests, summaryDataKey]);
+  }, [activityIds, countsQuery.data]);
 
   /** Alertes non lues par activité et par onglet. */
   const countsByActivity = useMemo(() => {

@@ -23,7 +23,8 @@ export function useComparativeNotifications(enabled: boolean) {
     meta: { silentLoading: true },
     enabled: Boolean(currentUserId) && enabled,
     staleTime: 60_000,
-    refetchInterval: 120_000,
+    refetchInterval: 5 * 60_000,
+    refetchOnWindowFocus: false,
   });
 
   const readIds = useIntelligenceNotificationStore((state) => state.readIds[scope] ?? EMPTY);

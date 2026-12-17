@@ -604,6 +604,32 @@ function activityQuery(activityId?: string): string {
   return activityId ? `?activityId=${encodeURIComponent(activityId)}` : '';
 }
 
+/** Nombre d'alertes par onglet d'analyse, pour une activité. */
+export interface IntelligenceTabCounts {
+  anomalies: number;
+  forecast: number;
+  behavior: number;
+  health: number;
+  recurring: number;
+  saving: number;
+}
+
+export interface IntelligenceNotificationCounts {
+  activities: Record<string, IntelligenceTabCounts>;
+}
+
+/** Compteurs de tous les onglets pour plusieurs activités, en une seule requête (badges). */
+export async function getIntelligenceNotificationCounts(
+  activityIds: string[],
+): Promise<IntelligenceNotificationCounts> {
+  const query = new URLSearchParams({ activityIds: activityIds.join(',') });
+  const response = await fetch(`${API_URL}/notifications/counts?${query.toString()}`, {
+    headers: buildAuthHeaders(),
+  });
+  if (!response.ok) throw new Error(await readError(response));
+  return response.json();
+}
+
 export async function getIntelligenceAnomalies(
   activityId?: string,
   page = 1,

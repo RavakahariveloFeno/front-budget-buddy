@@ -60,7 +60,8 @@ export default function Sidebar({
   const { data: managedProfile } = useActiveManagedProfile();
   const selectedActivityId = useActivityFilterStore((state) => state.selectedActivityId);
   const [collapsed, setCollapsed] = useState(false);
-  const intelligenceNotifications = useIntelligenceNotifications();
+  // Badges calculés après le chargement de la page (analyses coûteuses côté serveur).
+  const intelligenceNotifications = useIntelligenceNotifications({ deferStart: true });
   const intelligenceBadgeCount = intelligenceNotifications.totalUnreadCount;
   const location = useLocation();
   const isDrawer = mode === "drawer";
